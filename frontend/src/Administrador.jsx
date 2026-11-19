@@ -1,3 +1,4 @@
+import { comportamentoRolagem } from "./preferenciasInterface.js";
 import { filtrarPorInicioNome } from "./buscaCadastros";
 import { useCallback, useEffect, useState } from "react";
 import CampoSenha from "./CampoSenha";
@@ -383,7 +384,7 @@ function Administrador({ token }) {
                           senha: "",
                           ativo: mecanico.ativo,
                         });
-                        window.scrollTo({ top: 0, behavior: "smooth" });
+                        window.scrollTo({ top: 0, behavior: comportamentoRolagem() });
                       }}
                     >
                       Editar
@@ -504,7 +505,7 @@ function Administrador({ token }) {
                           email: cliente.email || "",
                           veiculo: cliente.veiculo || "",
                         });
-                        window.scrollTo({ top: 0, behavior: "smooth" });
+                        window.scrollTo({ top: 0, behavior: comportamentoRolagem() });
                       }}
                     >
                       Editar

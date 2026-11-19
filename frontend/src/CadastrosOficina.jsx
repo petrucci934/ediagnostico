@@ -1,3 +1,4 @@
+import { comportamentoRolagem } from "./preferenciasInterface.js";
 import { filtrarPorInicioNome } from "./buscaCadastros";
 import { useEffect, useState } from "react";
 
@@ -369,7 +370,7 @@ function CadastrosOficina({ abaInicial = "clientes", token }) {
                           email: cliente.email || "",
                           veiculo: cliente.veiculo || "",
                         });
-                        window.scrollTo({ top: 0, behavior: "smooth" });
+                        window.scrollTo({ top: 0, behavior: comportamentoRolagem() });
                       }}
                     >
                       Editar
@@ -506,7 +507,7 @@ function CadastrosOficina({ abaInicial = "clientes", token }) {
                           categoria: item.categoria || "",
                           preco: String(item.preco ?? ""),
                         });
-                        window.scrollTo({ top: 0, behavior: "smooth" });
+                        window.scrollTo({ top: 0, behavior: comportamentoRolagem() });
                       }}
                     >
                       Editar

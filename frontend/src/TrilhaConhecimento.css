@@ -495,8 +495,8 @@
 }
 .tc-ferramentas-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px;
 }
 .pagina .tc-ferramenta-card {
   display: flex;
@@ -504,171 +504,79 @@
   min-width: 0;
   padding: 0;
   overflow: hidden;
-  border: 1px solid #488449;
-  border-radius: 17px;
-  background: #082b27;
+  border: 1px solid #365264;
+  border-radius: 14px;
+  background: #0d2030;
   color: #f2f7fc;
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition:
-    border-color 0.15s,
-    transform 0.15s;
-}
-.pagina .tc-card-pack {
-  border-color: #496b93;
-  background: #082438;
+  transition: border-color 0.15s;
 }
 .pagina .tc-ferramenta-card:hover {
-  border-color: #a0ff00;
-  transform: translateY(-2px);
+  border-color: #c7ff00;
+}
+.pagina .tc-ferramenta-card:focus-visible {
+  outline: 3px solid #c7ff00;
+  outline-offset: 4px;
 }
 .tc-ferramenta-miniatura {
   display: flex;
-  justify-content: center;
   align-items: center;
-  gap: 20px;
-  padding: 20px;
-  width: 100%;
-  min-height: 174px;
-  background: radial-gradient(ellipse at 50% 100%, #194d3f, #041a24 85%);
-}
-.tc-card-pack .tc-ferramenta-miniatura {
-  background: radial-gradient(ellipse at 50% 100%, #1d3155, #041a2b 85%);
-}
-.tc-ferramenta-miniatura > svg {
-  color: #a0ff00;
-  flex-shrink: 0;
-}
-.tc-mini-calculadora {
-  display: grid;
-  gap: 6px;
-  min-width: 0;
-  width: 245px;
-  padding: 14px;
-  border: 1px solid #426456;
-  border-radius: 10px;
-  background: #0a2527;
-  box-shadow: 0 12px 30px #0003;
-}
-.tc-mini-calculadora > span {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-}
-.tc-mini-calculadora small {
-  color: #d3e4e3;
-  font-size: 10px;
-}
-.tc-mini-calculadora b {
-  color: #bdff69;
-  font-size: 23px;
-}
-.tc-mini-rodape {
-  padding-top: 10px;
-  margin-top: 4px;
-  border-top: 1px solid #35534b;
-  color: #bdd1df;
-  font-size: 11px;
-}
-.tc-mini-pack {
-  display: flex;
-  gap: 14px;
-  padding: 12px 22px;
-  border: 1px solid #3b5370;
-  border-radius: 12px;
-  background: #061a2a;
-}
-.tc-mini-grupo {
-  display: grid;
-  gap: 10px;
-  position: relative;
-  --tc-celula: #06d9ee;
-}
-.tc-mini-grupo-1 {
-  --tc-celula: #ffa326;
-}
-.tc-mini-grupo-2 {
-  --tc-celula: #c96aff;
-}
-.tc-mini-celula {
-  display: flex;
-  align-items: flex-start;
   justify-content: center;
-  width: 46px;
-  height: 46px;
-  border: 4px solid var(--tc-celula);
-  border-radius: 50%;
-  background: #d8e2ec;
-  color: #162333;
-  font-size: 16px;
-  line-height: 1;
-  font-weight: 800;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  overflow: hidden;
+  background: #0d2030;
 }
-.tc-mini-grupo::before {
-  content: "";
-  position: absolute;
-  z-index: 1;
-  left: 18px;
-  top: 22px;
-  width: 10px;
-  height: 56px;
-  border-radius: 4px;
-  background: linear-gradient(100deg, #8c9baa, #e7edf3, #a2b1bf);
-}
-.tc-mini-grupo-0::after {
-  content: "";
-  position: absolute;
-  z-index: 1;
-  left: 22px;
-  top: 46px;
-  width: 60px;
-  height: 10px;
-  border-radius: 3px;
-  background: linear-gradient(#e7edf3, #9aaaba);
+.tc-ferramenta-miniatura img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 .tc-ferramenta-descricao {
   display: flex;
   flex-direction: column;
   flex: 1;
-  gap: 8px;
+  gap: 12px;
   width: 100%;
-  padding: 20px 24px;
+  padding: 24px;
   box-sizing: border-box;
-}
-.tc-ferramenta-descricao > small {
-  color: #b7ef8e;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.09em;
-}
-.tc-card-pack .tc-ferramenta-descricao > small {
-  color: #8fd7f3;
 }
 .tc-ferramenta-descricao > strong {
   color: #f2f7fc;
-  font-size: 25px;
-  line-height: 1.3;
+  font-size: clamp(22px, 2vw, 27px);
+  line-height: 1.2;
+  min-height: 2.4em;
+  text-wrap: balance;
 }
 .tc-ferramenta-descricao > span:not(.tc-ferramenta-acao) {
   color: #bdd1df;
-  font-size: 15px;
-  line-height: 1.6;
+  font-size: 16px;
+  line-height: 1.55;
+  flex: 1;
 }
-.tc-ferramenta-acao {
+.pagina .tc-ferramenta-acao {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-top: auto;
-  padding-top: 16px;
-  border-top: 1px solid #ffffff20;
-  color: #a0ff00;
-  font-size: 14px;
-  font-weight: 700;
+  margin-top: 14px;
+  padding: 14px 16px;
+  min-height: 48px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 8px;
+  background: #c7ff00;
+  color: #102000;
+  font-size: 16px;
+  font-weight: 750;
 }
-.tc-ferramenta-descricao > span + .tc-ferramenta-acao {
-  margin-top: 12px;
+@media (max-width: 1050px) and (min-width: 651px) {
+  .tc-ferramentas-grid { gap: 14px; }
+  .tc-ferramenta-descricao { padding: 18px; }
+  .pagina .tc-ferramenta-acao { padding: 12px; font-size: 14px; }
 }
 .tc-catalogo .tc-grid {
   gap: 18px;
@@ -779,18 +687,6 @@
     font-size: 23px;
   }
 }
-@media (max-width: 380px) {
-  .tc-ferramenta-miniatura {
-    gap: 12px;
-    padding: 16px 12px;
-  }
-  .tc-ferramenta-miniatura > svg {
-    width: 30px;
-  }
-  .tc-mini-calculadora b {
-    font-size: 20px;
-  }
-  .tc-mini-calculadora small {
-    font-size: 8px;
-  }
+@media (max-width: 650px) {
+  .tc-ferramenta-descricao > strong { min-height: 0; }
 }

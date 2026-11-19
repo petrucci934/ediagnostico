@@ -1,0 +1,217 @@
+/* Mantém a identidade da oficina e aproxima os controles de cada tarefa. */
+.navegacao-grupo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.navegacao-grupo-titulo {
+  color: #d2e0ed;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: left;
+}
+.navegacao-grupo-itens {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.navegacao:has(.navegacao-grupo) {
+  width: 100%;
+  align-items: flex-start;
+  gap: 24px;
+}
+.navegacao:has(.navegacao-grupo) .navegacao-grupo {
+  flex: 1 1 200px;
+}
+.navegacao-simples .navegacao-grupo-itens {
+  align-items: center;
+}
+.consulta-lista-status {
+  margin: 6px 0 0;
+  font-size: 14px;
+  color: #c3d9ec;
+}
+.consulta-lista-erro {
+  margin: 8px 0 0;
+  padding: 12px;
+  border: 1px solid #b98b55;
+  border-radius: 10px;
+  background: #2c251d;
+  text-align: left;
+}
+.consulta-lista-erro p {
+  margin: 0;
+  color: #f3dfbd;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.pagina .consulta-lista-erro button {
+  margin: 8px 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  background: #192c3a;
+  color: #f5ead6;
+  border: 1px solid #b98b55;
+  border-radius: 8px;
+  font: inherit;
+  cursor: pointer;
+}
+.formulario .formulario-campo:has(.consulta-lista-erro) select {
+  margin-bottom: 0;
+}
+.oficina-proximos-passos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid #34445a;
+}
+.oficina-proximos-passos > span {
+  color: #d2e0ed;
+  font-weight: 650;
+}
+.pagina .oficina-proximos-passos button {
+  min-height: 44px;
+  padding: 10px 16px;
+  border: 1px solid #779c58;
+  border-radius: 8px;
+  background: #1e3427;
+  color: #d7f5ac;
+  font: inherit;
+  cursor: pointer;
+}
+.pagina .principal.oficina-orcamento {
+  margin-top: 16px;
+  padding-top: 0;
+}
+.pagina .oficina-orcamento > .orcamento-mecanico {
+  margin-top: 0;
+}
+@media (max-width: 760px) {
+  .navegacao:has(.navegacao-grupo) {
+    gap: 18px;
+  }
+  .navegacao:has(.navegacao-grupo) .navegacao-grupo {
+    flex: initial;
+    width: 100%;
+  }
+  .navegacao-grupo-itens {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .navegacao-grupo + .navegacao-grupo {
+    padding-top: 14px;
+    border-top: 1px solid #34445a;
+  }
+  .navegacao-grupo-titulo {
+    padding-inline: 12px;
+  }
+}
+.pagina .principal.oficina-orcamento {
+  width: min(1440px, calc(100% - 48px));
+}
+.oficina-orcamento .orcamento-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(320px, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+.oficina-orcamento .orcamento-resumo {
+  grid-column: 2;
+  grid-row: 1;
+  order: 0;
+}
+.oficina-orcamento .orcamento-painel-servicos {
+  grid-column: 1;
+  grid-row: 1;
+  order: 0;
+}
+@media (max-width: 1000px) {
+  .pagina .principal.oficina-orcamento {
+    width: calc(100% - 28px);
+  }
+  .oficina-orcamento .orcamento-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .oficina-orcamento .orcamento-resumo {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .oficina-orcamento .orcamento-painel-servicos {
+    grid-column: 1;
+    grid-row: 2;
+  }
+}
+.oficina-orcamento .orcamento-envio {
+  grid-column: 1 / -1;
+}
+.orcamento-mecanico :is(.orcamento-opcionais, .orcamento-detalhes-selecao) {
+  color: #d5e2ef;
+  font-size: 14px;
+  text-align: left;
+}
+.orcamento-mecanico
+  :is(.orcamento-opcionais, .orcamento-detalhes-selecao)
+  > summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  list-style: revert;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.orcamento-mecanico .orcamento-opcionais[open] label {
+  margin-top: 8px;
+  display: grid;
+  gap: 8px;
+}
+.orcamento-mecanico .orcamento-envio .orcamento-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0;
+}
+.orcamento-mecanico .orcamento-envio .orcamento-acoes button {
+  flex: 1 1 220px;
+}
+@media (max-width: 700px) {
+  .orcamento-mecanico .orcamento-indicadores {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .orcamento-mecanico .orcamento-indicadores > div {
+    min-width: 0;
+    padding: 8px;
+  }
+  .orcamento-mecanico .orcamento-indicadores span {
+    font-size: 12px;
+  }
+  .orcamento-mecanico .orcamento-indicadores strong {
+    font-size: 14px;
+  }
+  .orcamento-mecanico .orcamento-total {
+    flex-direction: row;
+    align-items: center;
+    padding: 10px;
+  }
+  .orcamento-mecanico .orcamento-total strong {
+    font-size: 1.25rem;
+  }
+  .orcamento-mecanico .orcamento-resumo > .orcamento-titulo-painel p {
+    display: none;
+  }
+  .orcamento-mecanico .orcamento-resumo {
+    padding: 14px;
+  }
+  .orcamento-mecanico .orcamento-envio {
+    grid-column: 1;
+    grid-row: 3;
+  }
+}
+body:has(.oficina-orcamento) {
+  min-width: 0;
+}

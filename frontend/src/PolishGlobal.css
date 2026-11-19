@@ -1,0 +1,272 @@
+/* Acabamento compartilhado: a identidade e a geometria dos simuladores permanecem locais. */
+:root {
+  --ed-foco: #c7ff00;
+  --ed-texto-suave: #bfd0e2;
+  --ed-erro-texto: #ffd0d6;
+  --ed-erro-fundo: #291c29;
+  --ed-erro-borda: #a96075;
+}
+::selection {
+  background: #c7ff00;
+  color: #13210c;
+}
+.atalho-conteudo {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  transform: translateY(-160%);
+  z-index: 1000;
+  padding: 12px 18px;
+  border-radius: 8px;
+  background: var(--ed-foco);
+  color: #13210c;
+  font-weight: 700;
+}
+.atalho-conteudo:focus {
+  transform: translateY(0);
+}
+.inicio-conteudo {
+  height: 0;
+  scroll-margin-top: 16px;
+}
+.inicio-conteudo:focus {
+  outline: none;
+}
+:where(.pagina, main.principal)
+  :is(button, a, input, select, textarea, summary):focus-visible {
+  outline: 3px solid var(--ed-foco);
+  outline-offset: 3px;
+}
+:where(.pagina, main.principal)
+  :is(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+    select,
+    textarea
+  ):not(:where(.bc-metro *, .bc-area-ensaio *, .mp-cabecalho *)) {
+  font-size: max(1rem, 1em);
+  caret-color: var(--ed-foco);
+}
+:where(.pagina, main.principal) input::placeholder,
+:where(.pagina, main.principal) textarea::placeholder {
+  color: #a7bed0;
+  opacity: 1;
+}
+:where(.pagina, main.principal)
+  :is(button:disabled, input:disabled, select:disabled) {
+  cursor: not-allowed;
+}
+.pagina
+  :is(
+    .cadastro-formulario,
+    .formulario,
+    .recuperacao-admin,
+    .cadastros-abas,
+    .navegacao-grupo-itens
+  )
+  button {
+  min-height: 44px;
+}
+.pagina :is(h1, h2, h3) {
+  text-wrap: balance;
+}
+.pagina :is(.bt-artigo, .tc-aula, .dg-procedimentos, .recuperacao-admin) p {
+  line-height: 1.65;
+  text-wrap: pretty;
+}
+.pagina :is(.bt-artigo, .tc-aula, .dg-procedimentos) a {
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 0.08em;
+}
+.pagina
+  :is(p, div)[role="alert"]:not(:where(.bc-ferramenta *, .mp-ferramenta *)) {
+  color: var(--ed-erro-texto);
+  background: var(--ed-erro-fundo);
+  border: 1px solid var(--ed-erro-borda);
+  border-radius: 10px;
+  padding: 12px 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.pagina .orcamento-estado-erro {
+  margin-block: 16px;
+}
+.pagina .orcamento-estado-erro button {
+  min-height: 44px;
+  padding: 10px 14px;
+  margin-top: 8px;
+  background: #192c3a;
+  color: #eaf0f6;
+  border: 1px solid #7590a7;
+  border-radius: 8px;
+  font: inherit;
+  cursor: pointer;
+}
+.pagina .orcamento-estado-erro button:hover {
+  background: #233c4e;
+  border-color: #bdd2e3;
+}
+.pagina
+  .orcamento-mecanico
+  :is(.orcamento-opcionais, .orcamento-detalhes-selecao)
+  > summary {
+  display: list-item;
+  list-style: disclosure-closed inside;
+  padding-block: 10px;
+}
+.pagina
+  .orcamento-mecanico
+  :is(.orcamento-opcionais, .orcamento-detalhes-selecao)[open]
+  > summary {
+  list-style-type: disclosure-open;
+}
+.pagina .orcamento-mecanico .orcamento-opcionais[open] {
+  padding-bottom: 8px;
+}
+.pagina .orcamento-mecanico .orcamento-rascunho {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.pagina .orcamento-mecanico .orcamento-envio .orcamento-acoes button {
+  min-height: 48px;
+  white-space: normal;
+  line-height: 1.4;
+}
+.pagina .orcamento-mecanico .orcamento-envio .orcamento-acoes small {
+  flex-basis: 100%;
+  color: var(--ed-texto-suave);
+}
+.pagina .orcamento-mecanico :is(.orcamento-servico, .orcamento-item-resumo) {
+  transition:
+    border-color 140ms ease-out,
+    background-color 140ms ease-out;
+}
+.pagina .orcamento-mecanico .orcamento-servico:hover {
+  border-color: #91ae79;
+}
+.pagina .orcamento-mecanico input[type="checkbox"] {
+  accent-color: #b7f36b;
+}
+.pagina .tela-precificacao .precificacao-campos label {
+  margin-top: 16px;
+}
+.pagina .tela-precificacao .precificacao-atalhos {
+  margin-block: 8px 16px;
+}
+.pagina .tela-precificacao .precificacao-resumo > p {
+  margin-block: 16px 4px;
+}
+.pagina .tela-precificacao .precificacao-resumo > h2 {
+  margin-top: 0;
+}
+.pagina .tela-precificacao :is(input, select):focus-visible {
+  border-color: #b7f36b;
+}
+.carrossel-reproducao {
+  display: flex;
+  justify-content: center;
+  padding: 8px 12px 0;
+  color: var(--ed-texto-suave);
+  font-size: 14px;
+}
+.pagina .carrossel-reproducao button {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid #52697f;
+  border-radius: 8px;
+  background: #122132;
+  color: #d9e7f2;
+  font: inherit;
+  cursor: pointer;
+}
+.pagina .carrossel-reproducao button:hover {
+  background: #20364a;
+  border-color: #91ae79;
+}
+.pagina .carrossel-reproducao button[aria-pressed="true"] {
+  border-color: #b7f36b;
+  color: #d8f8b1;
+}
+.pagina .autoplay-indicadores .autoplay-indicador {
+  width: 24px;
+  height: 24px;
+  padding: 8px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+}
+.pagina .autoplay-indicadores .autoplay-indicador::before {
+  content: "";
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #6b879d;
+}
+.pagina .autoplay-indicadores .autoplay-indicador.ativo::before {
+  background: #b7f36b;
+}
+.pagina .carrossel03-seta {
+  min-width: 44px;
+  min-height: 44px;
+}
+:where(.pagina, main.principal) {
+  scrollbar-color: #58738b #101e2d;
+}
+@media (max-width: 560px) {
+  .pagina .orcamento-mecanico .orcamento-envio .orcamento-acoes {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .pagina .orcamento-mecanico .orcamento-envio .orcamento-acoes button {
+    flex: initial;
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation: none !important;
+    transition: none !important;
+  }
+}
+@media print {
+  .atalho-conteudo,
+  .inicio-conteudo,
+  .carrossel-reproducao {
+    display: none;
+  }
+}
+.pagina .formulario-teste button {
+  min-height: 44px;
+}
+.pagina .formulario-teste label {
+  display: block;
+  margin-block: 16px 6px;
+  line-height: 1.5;
+}
+.pagina
+  :is(
+    .cadastros-abas,
+    .formulario-teste,
+    .recuperacao-admin,
+    .primeiro-acesso-admin
+  )
+  :is(input, select, textarea, button) {
+  max-inline-size: 100%;
+}
+.pagina .formulario-login h1 {
+  margin: 0 0 24px;
+  font-size: clamp(1.5rem, 2.6vw, 2rem);
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+.pagina .formulario-login label {
+  line-height: 1.5;
+}
+/* A barra de rolagem também ocupa espaço nos viewports estreitos. */
+body {
+  min-width: 0;
+}

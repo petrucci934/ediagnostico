@@ -1,3 +1,4 @@
+import { comportamentoRolagem } from "./preferenciasInterface.js";
 import {
   Children,
   cloneElement,
@@ -34,10 +35,17 @@ import PrimeiroAcessoAdmin from "./PrimeiroAcessoAdmin";
 import CampoSenha from "./CampoSenha";
 import TrilhaConhecimento, { CardTrilhaConhecimento } from "./TrilhaConhecimento";
 import TabelaPrecosNeon from "./TabelaPrecosNeon";
-import { obterMenuPrincipal, itemMenuAtivo } from "./menuPrincipal";
+import { obterMenuPrincipal, itemMenuAtivo, agruparMenuPrincipal } from "./menuPrincipal";
 import videosBiblioteca from "./data/videos-biblioteca.json";
 import "./App.css";
 import "./BibliotecaTecnica.css";
+import "./MelhoriasOficina.css";
+import "./TipografiaOficina.css";
+import "./PolishGlobal.css";
+import "./BolderGlobal.css";
+import useListaConsulta from "./useListaConsulta.js";
+import EstadoListaConsulta from "./EstadoListaConsulta.jsx";
+import { mensagemFalhaConsulta } from "./listasConsulta.js";
 
 const BibliotecaTextos = lazy(() => import("./BibliotecaTextos"));
 
@@ -46,6 +54,15 @@ function Carrossel({ className, children, label }) {
   const quantidade = Children.count(children);
   const [indiceAtivo, setIndiceAtivo] = useState(quantidade > 2 ? 1 : 0);
   const [pausado, setPausado] = useState(false);
+  const [pausaManual, setPausaManual] = useState(false);
+  const [movimentoReduzido, setMovimentoReduzido] = useState(() => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches || false);
+  useEffect(() => {
+    const preferencia = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    if (!preferencia) return;
+    const atualizar = event => setMovimentoReduzido(event.matches);
+    preferencia.addEventListener("change", atualizar);
+    return () => preferencia.removeEventListener("change", atualizar);
+  }, []);
   const indiceAtual = quantidade ? indiceAtivo % quantidade : 0;
 
   useEffect(() => {
@@ -62,12 +79,12 @@ function Carrossel({ className, children, label }) {
 
     galeria.scrollTo({
       left: galeria.scrollLeft + deslocamentoHorizontal,
-      behavior: "smooth",
+      behavior: movimentoReduzido ? "auto" : "smooth",
     });
-  }, [indiceAtual]);
+  }, [indiceAtual, movimentoReduzido]);
 
   useEffect(() => {
-    if (pausado || quantidade < 2) return undefined;
+    if (pausado || pausaManual || movimentoReduzido || quantidade < 2) return undefined;
 
     const timer = window.setInterval(() => {
       setIndiceAtivo((indice) =>
@@ -80,7 +97,7 @@ function Carrossel({ className, children, label }) {
     }, 4000);
 
     return () => window.clearInterval(timer);
-  }, [pausado, quantidade]);
+  }, [pausado, pausaManual, movimentoReduzido, quantidade]);
 
   const cards = Children.map(children, (card, indice) =>
     cloneElement(card, {
@@ -146,6 +163,9 @@ function Carrossel({ className, children, label }) {
         ›
       </button>
 
+      <div className="carrossel-reproducao">
+        {movimentoReduzido ? <span>Avanço manual · movimento reduzido</span> : <button type="button" aria-pressed={pausaManual} aria-label={`${pausaManual ? "Retomar" : "Pausar"} avanço automático: ${label}`} onClick={() => setPausaManual(atual => !atual)}>{pausaManual ? "Retomar avanço automático" : "Pausar avanço automático"}</button>}
+      </div>
       <div className="autoplay-indicadores" aria-label={label}>
         {Children.map(children, (_, indice) => (
           <button
@@ -317,7 +337,7 @@ function BibliotecaVideos() {
   useEffect(() => {
     const trilho = trilhoVideosRef.current;
     if (!trilho) return;
-    trilho.scrollTo({ left: 0, behavior: "smooth" });
+    trilho.scrollTo({ left: 0, behavior: comportamentoRolagem() });
     setPaginaCarrossel(0);
     const passo = trilho.clientWidth * 0.85;
     const maximo = Math.max(0, trilho.scrollWidth - trilho.clientWidth);
@@ -341,7 +361,7 @@ function BibliotecaVideos() {
     if (!trilho) return;
     trilho.scrollBy({
       left: trilho.clientWidth * 0.85 * direcao,
-      behavior: "smooth",
+      behavior: comportamentoRolagem(),
     });
   }
 
@@ -755,9 +775,11 @@ function App() {
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState("");
   const [sugestoes, setSugestoes] = useState([]);
-  const [fabricantes, setFabricantes] = useState([]);
+  const listaFabricantes = useListaConsulta("/api/fabricantes", "fabricantes", "fabricantes");
+  const fabricantes = listaFabricantes.itens;
   const [fabricanteSelecionado, setFabricanteSelecionado] = useState("");
-  const [modelos, setModelos] = useState([]);
+  const listaModelos = useListaConsulta("/api/modelos", "modelos", "modelos");
+  const modelos = listaModelos.itens;
   const [modeloSelecionado, setModeloSelecionado] = useState("");
   const [procedimentos, setProcedimentos] = useState([]);
   const [estadoProcedimentos, setEstadoProcedimentos] = useState("carregando");
@@ -803,7 +825,9 @@ function App() {
       if (evento.key === "Escape") {
         setMenuAberto(false);
         setMenuPerfilAberto(false);
-        if (menuRef.current?.contains(document.activeElement)) {
+        if (menuPerfilRef.current?.contains(document.activeElement)) {
+          menuPerfilRef.current.querySelector(".perfil-cabecalho")?.focus();
+        } else if (menuRef.current?.contains(document.activeElement)) {
           document.querySelector(".botao-menu")?.focus();
         }
       }
@@ -875,43 +899,6 @@ function App() {
     try { localStorage.setItem("ediagnostico-historico", JSON.stringify(historico)); } catch { /* Mantém o histórico em memória quando o navegador bloqueia armazenamento. */ }
   }, [historico]);
 
-  useEffect(() => {
-    async function carregarFabricantes() {
-      try {
-        const resposta = await fetch("/api/fabricantes");
-
-        if (!resposta.ok) {
-          throw new Error("Não foi possível carregar os fabricantes.");
-        }
-
-        const dados = await resposta.json();
-        setFabricantes(dados.fabricantes || []);
-      } catch (error) {
-        console.error("Erro ao carregar fabricantes:", error);
-      }
-    }
-
-    carregarFabricantes();
-  }, []);
-
-  useEffect(() => {
-    async function carregarModelos() {
-      try {
-        const resposta = await fetch("/api/modelos");
-
-        if (!resposta.ok) {
-          throw new Error("Não foi possível carregar os modelos.");
-        }
-
-        const dados = await resposta.json();
-        setModelos(dados.modelos || []);
-      } catch (error) {
-        console.error("Erro ao carregar modelos:", error);
-      }
-    }
-
-    carregarModelos();
-  }, []);
   async function fazerLogin(event) {
     event.preventDefault();
     setErroLogin("");
@@ -1147,7 +1134,6 @@ function App() {
 
       const dados = await resposta.json();
       if (consultaId !== consultaAtualRef.current) return;
-      console.log("Resposta da API:", dados);
       if (resposta.status === 404) {
         const referencias = /^\d+$/.test(codigoPesquisa) && !modeloId
           ? filtrarCatalogo({ busca: codigoPesquisa, fabricante: fabricante?.name || "" })
@@ -1212,10 +1198,7 @@ function App() {
       }
     } catch (error) {
       if (consultaId !== consultaAtualRef.current) return;
-      setErro(
-        error.message ||
-          "Não foi possível conectar à API. Verifique se o backend está ativo.",
-      );
+      setErro(mensagemFalhaConsulta(error));
       setSugestoes([]);
       setResultado(null);
     } finally {
@@ -1249,6 +1232,7 @@ function App() {
 
   return (
     <>
+      <a className="atalho-conteudo" href="#conteudo-principal">Pular para o conteúdo</a>
       <main className="pagina">
         <header className="cabecalho">
           <a className="marca" href="/" aria-label="E-Diagnóstico, início">
@@ -1358,23 +1342,21 @@ function App() {
             className={`navegacao ${menuAberto ? "menu-aberto" : ""}`}
             aria-label="Menu principal"
           >
-            {itensMenu.map((item) => {
-              const ativo = itemMenuAtivo(item, estadoNavegacao);
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  className={ativo ? "nav-ativo" : ""}
-                  aria-current={ativo ? "page" : undefined}
-                  onClick={() => navegarPeloMenu(item)}
-                >
-                  {item.texto}
-                </button>
-              );
-            })}
+            {agruparMenuPrincipal(itensMenu).map((grupo) => (
+              <div key={grupo.id} className={grupo.titulo ? "navegacao-grupo" : "navegacao-simples"} role="group" aria-label={grupo.titulo || undefined}>
+                {grupo.titulo && <span className="navegacao-grupo-titulo">{grupo.titulo}</span>}
+                <div className="navegacao-grupo-itens">
+                  {grupo.itens.map((item) => {
+                    const ativo = itemMenuAtivo(item, estadoNavegacao);
+                    return <button key={item.id} type="button" className={ativo ? "nav-ativo" : ""} aria-current={ativo ? "page" : undefined} onClick={() => navegarPeloMenu(item)}>{item.texto}</button>;
+                  })}
+                </div>
+              </div>
+            ))}
           </nav>
         </header>
 
+        <div id="conteudo-principal" tabIndex={-1} className="inicio-conteudo" aria-label="Início do conteúdo" />
         {!usuarioLogado &&
           (!perfilEscolhido || perfilEscolhido !== "cliente") && (
             <section className="principal">
@@ -1450,16 +1432,7 @@ function App() {
                   className="formulario formulario-login"
                   onSubmit={fazerLogin}
                 >
-                  <p>
-                    Perfil selecionado:{" "}
-                    <strong>
-                      {{
-                        admin: "Administrador",
-                        mecanico: "Mecânico",
-                        revisor: "Revisor técnico",
-                      }[perfilEscolhido] || perfilEscolhido}
-                    </strong>
-                  </p>
+                  <h1>Entrar como {({admin:"Administrador",mecanico:"Mecânico",revisor:"Revisor técnico"})[perfilEscolhido] || perfilEscolhido}</h1>
 
                   <label htmlFor="emailLogin">Usuário ou e-mail</label>
                   <input
@@ -1648,13 +1621,15 @@ function App() {
 
                         <select
                           id="fabricante"
+                          disabled={listaFabricantes.carregando || Boolean(listaFabricantes.erro)}
+                          aria-describedby={listaFabricantes.carregando || listaFabricantes.erro ? "fabricantes-estado" : undefined}
                           value={fabricanteSelecionado}
                           onChange={(event) => {
                             setFabricanteSelecionado(event.target.value);
                             setModeloSelecionado("");
                           }}
                         >
-                          <option value="">Selecione um fabricante</option>
+                          <option value="">{listaFabricantes.carregando ? "Carregando fabricantes..." : listaFabricantes.erro ? "Fabricantes indisponíveis" : fabricantes.length ? "Selecione um fabricante" : "Nenhum fabricante disponível"}</option>
 
                           {fabricantes.map((fabricante) => (
                             <option key={fabricante.id} value={fabricante.id}>
@@ -1663,6 +1638,7 @@ function App() {
                           ))}
                         </select>
                       </div>
+                      <EstadoListaConsulta id="fabricantes-estado" {...listaFabricantes} nome="fabricantes" />
                     </div>
 
                     <div className="formulario-campo">
@@ -1677,9 +1653,10 @@ function App() {
                           onChange={(event) =>
                             setModeloSelecionado(event.target.value)
                           }
-                          disabled={!fabricanteSelecionado}
+                          disabled={!fabricanteSelecionado || listaModelos.carregando || Boolean(listaModelos.erro)}
+                          aria-describedby={listaModelos.carregando || listaModelos.erro ? "modelos-estado" : undefined}
                         >
-                          <option value="">Selecione um modelo</option>
+                          <option value="">{listaModelos.carregando ? "Carregando modelos..." : listaModelos.erro ? "Modelos indisponíveis" : !fabricanteSelecionado ? "Selecione o fabricante primeiro" : modelos.some(m => String(m.manufacturer_id) === String(fabricanteSelecionado)) ? "Selecione um modelo" : "Nenhum modelo disponível para este fabricante"}</option>
 
                           {modelos
                             .filter(
@@ -1694,6 +1671,7 @@ function App() {
                             ))}
                         </select>
                       </div>
+                      <EstadoListaConsulta id="modelos-estado" {...listaModelos} nome="modelos" />
                     </div>
 
                     <div className="formulario-campo formulario-campo-codigo">
@@ -1762,6 +1740,11 @@ function App() {
                       <CardImagemResultado item={item} key={item.chave} />
                     ))}
                     <DiagnosticoGuiado resultado={resultado} procedimentos={procedimentos} estado={estadoProcedimentos} contexto={contextoDiagnostico} />
+                    {ehMecanico && <div className="oficina-proximos-passos" role="group" aria-label="Continuar o atendimento">
+                      <span>Continuar o atendimento</span>
+                      <button type="button" onClick={() => navegarPeloMenu(itensMenu.find(item => item.id === "novo-teste"))}>Registrar teste</button>
+                      <button type="button" onClick={() => navegarPeloMenu(itensMenu.find(item => item.id === "orcamento"))}>Montar orçamento</button>
+                    </div>}
                   </section>
                 )}
 
@@ -2282,7 +2265,7 @@ function App() {
           <Precificacao token={token} />
         )}
 
-        {perfil === "mecanico" && ["testes", "diagnostico"].includes(telaAtual) && (
+        {perfil === "mecanico" && telaAtual === "testes" && abaTeste === "biblioteca" && (
           <CardTrilhaConhecimento onAbrir={() => setTelaAtual("trilha-conhecimento")} />
         )}
         {perfil === "mecanico" && telaAtual === "trilha-conhecimento" && (
@@ -2291,7 +2274,7 @@ function App() {
 
         {perfil === "mecanico" && telaAtual === "testes" && (
           <section
-            className={`principal ${abaTeste === "biblioteca" ? "biblioteca-tecnica" : ""}`}
+            className={`principal ${abaTeste === "biblioteca" ? "biblioteca-tecnica" : abaTeste === "orcamento" ? "oficina-orcamento" : ""}`}
           >
             {abaTeste === "biblioteca" ? (
               <Suspense
@@ -2301,7 +2284,7 @@ function App() {
               >
                 <BibliotecaTextos key={token} token={token} />
               </Suspense>
-            ) : (
+            ) : abaTeste !== "orcamento" ? (
               <>
                 <span className="etiqueta">ÁREA DO MECÂNICO</span>
                 <h1>
@@ -2319,7 +2302,7 @@ function App() {
                       : "Registre medições, procedimentos e evidências para revisão técnica."}
                 </p>
               </>
-            )}
+            ) : null}
             {abaTeste === "biblioteca" && (
               <section className="galeria-mecanico">
                 <div className="moldura-carrossel">
@@ -2470,7 +2453,7 @@ function App() {
 
             {abaTeste === "novo-teste" && (
               <form className="formulario-teste" onSubmit={salvarTeste}>
-                <h2>Novo teste</h2>
+                <h2>Dados do teste</h2>
 
                 <label htmlFor="modeloTeste">Modelo do veículo</label>
                 <select
@@ -2624,7 +2607,7 @@ function App() {
 
             {(abaTeste === "novo-teste" || abaTeste === "historico-testes") && (
               <section className="historico-testes">
-                <h2>Histórico de testes</h2>
+                <h2>Testes registrados</h2>
 
                 <button
                   type="button"
@@ -2682,6 +2665,7 @@ function App() {
             )}
             {abaTeste === "orcamento" && (
               <Orcamento
+                chaveRascunho={usuarioLogado?.id != null ? `${usuarioLogado.oficina_id ?? usuarioLogado.oficinaId ?? "oficina"}:${usuarioLogado.id}` : usuarioLogado?.email ? `usuario:${usuarioLogado.email.toLowerCase()}` : null}
                 onPrecificar={() => setTelaAtual("precificacao")}
                 ativo={abaTeste === "orcamento"}
                 token={token}

@@ -1,21 +1,25 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { obterMenuPrincipal, itemMenuAtivo } from "../src/menuPrincipal.js";
+import {
+  obterMenuPrincipal,
+  itemMenuAtivo,
+  agruparMenuPrincipal,
+} from "../src/menuPrincipal.js";
 
-test("menu do mecânico inclui todas as funções em ordem alfabética", () => {
+test("menu do mecânico mantém todas as funções na sequência de trabalho", () => {
   const menu = obterMenuPrincipal({ perfil: "mecanico" });
   assert.deepEqual(
     menu.map((item) => item.id),
     [
-      "atendimentos",
-      "biblioteca",
-      "cadastros",
       "diagnostico",
-      "historico-testes",
       "novo-teste",
+      "historico-testes",
       "orcamento",
-      "precificacao",
+      "atendimentos",
       "trilha-conhecimento",
+      "biblioteca",
+      "precificacao",
+      "cadastros",
     ],
   );
   for (const id of [
@@ -35,9 +39,13 @@ test("cadastros têm um único acesso ativo nas duas abas", () => {
   assert.equal(cadastros.length, 1);
   assert.equal(cadastros[0].texto, "Cadastros da oficina");
   for (const abaCadastroInicial of ["clientes", "itens"]) {
-    assert.equal(itemMenuAtivo(cadastros[0], {
-      telaAtual: "cadastros", abaCadastroInicial,
-    }), true);
+    assert.equal(
+      itemMenuAtivo(cadastros[0], {
+        telaAtual: "cadastros",
+        abaCadastroInicial,
+      }),
+      true,
+    );
   }
 });
 test("cada destino identifica apenas um item ativo", () => {
@@ -90,5 +98,28 @@ test("admin mantém a administração e a exigência de primeiro acesso", () => 
       (item) => item.id,
     ),
     obterMenuPrincipal({ perfil: "mecanico" }).map((item) => item.id),
+  );
+});
+
+test("grupos operacionais preservam todos os destinos sem duplicação", () => {
+  const itens = obterMenuPrincipal({ perfil: "mecanico" });
+  const grupos = agruparMenuPrincipal(itens);
+  assert.deepEqual(
+    grupos.map((g) => g.titulo),
+    ["Atendimento", "Conhecimento", "Oficina"],
+  );
+  assert.deepEqual(
+    grupos.flatMap((g) => g.itens).map((i) => i.id),
+    itens.map((i) => i.id),
+  );
+  assert.equal(
+    new Set(grupos.flatMap((g) => g.itens).map((i) => i.id)).size,
+    9,
+  );
+  assert.deepEqual(
+    agruparMenuPrincipal(obterMenuPrincipal({ perfil: "cliente" })).map(
+      (g) => g.titulo,
+    ),
+    [""],
   );
 });
