@@ -1,0 +1,134 @@
+/* Bolder: reforça a hierarquia usando a paleta, a família e os componentes existentes. */
+:root {
+  --ed-acao-fundo: #c7ff00;
+  --ed-acao-texto: #13210c;
+}
+.pagina .principal > h1,
+.pagina .formulario-login h1,
+.pagina .orcamento-mecanico .orcamento-cabecalho h1 {
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+.pagina :is(.tela-precificacao, .cadastros-oficina, .oficina-orcamento) > h1,
+.pagina .orcamento-mecanico .orcamento-cabecalho h1 {
+  font-size: clamp(2rem, 1.5rem + 1.5vw, 2.75rem);
+}
+.pagina .formulario-login h1 {
+  font-size: clamp(1.75rem, 1.4rem + 1.2vw, 2.5rem);
+}
+.pagina .principal > .introducao,
+.pagina .orcamento-mecanico .orcamento-descricao {
+  color: #d2e0ed;
+  margin-top: 12px;
+}
+.pagina .principal > h1 {
+  margin-bottom: 16px;
+}
+.pagina .orcamento-mecanico .orcamento-cabecalho {
+  padding-bottom: 16px;
+  margin-bottom: 16px;
+}
+.pagina .orcamento-mecanico .orcamento-total {
+  border: 2px solid #b7f36b;
+  background: #1e3427;
+  padding: 16px;
+}
+.pagina .orcamento-mecanico .orcamento-total strong,
+.pagina .tela-precificacao .precificacao-resumo > .oficina-preco-principal {
+  font-size: clamp(1.875rem, 1.5rem + 0.8vw, 2.25rem);
+  font-weight: 800;
+  color: #c7ff00;
+}
+.pagina .orcamento-mecanico .orcamento-titulo-painel h3,
+.pagina .tela-precificacao .precificacao-resumo > h2,
+.pagina .cadastros-oficina h2 {
+  font-weight: 700;
+}
+.pagina .cartao-perfil {
+  border-width: 2px;
+}
+.pagina .cartao-perfil > strong {
+  font-weight: 800;
+  font-size: 1.25rem;
+}
+.pagina .cartao-perfil:hover,
+.pagina .cartao-perfil:focus-visible {
+  border-color: #c7ff00;
+  background: #172638;
+}
+.pagina
+  form
+  button[type="submit"]:not(:where(.bc-ferramenta *, .mp-ferramenta *)) {
+  background: var(--ed-acao-fundo);
+  color: var(--ed-acao-texto);
+  border: 2px solid var(--ed-acao-fundo);
+  font-weight: 750;
+  min-height: 48px;
+  line-height: 1.4;
+  white-space: normal;
+}
+.pagina form button[type="submit"]:not(:disabled):hover {
+  background: #b7f36b;
+  border-color: #b7f36b;
+}
+.pagina .orcamento-mecanico .orcamento-envio .orcamento-acoes button {
+  font-weight: 750;
+  border-width: 2px;
+  min-height: 48px;
+}
+.pagina .navegacao button.nav-ativo,
+.pagina .cadastros-abas button[aria-selected="true"],
+.pagina .aba-cliente[aria-selected="true"] {
+  border-color: #c7ff00;
+  background: #c7ff00;
+  color: #13210c;
+  font-weight: 750;
+}
+.pagina .navegacao-grupo-titulo {
+  color: #eaf0f6;
+  font-weight: 750;
+}
+.pagina
+  :is(.tc-ferramenta-card, .bt-texto-card, .cartao-video-biblioteca)
+  :is(h3, strong) {
+  font-weight: 750;
+}
+.pagina .tc-ferramenta-card:hover,
+.pagina .tc-ferramenta-card:focus-visible {
+  border-color: #c7ff00;
+}
+.pagina .tc-ferramenta-acao {
+  font-weight: 750;
+}
+.pagina :is(.bt-titulo, .tc-catalogo-titulo) h1 {
+  font-weight: 800;
+}
+.pagina .cb-resultados strong {
+  font-weight: 800;
+}
+.pagina .dg-codigo {
+  font-weight: 750;
+}
+.pagina .bc-pratica .bc-acoes .bc-registrar {
+  font-weight: 800;
+}
+@media (max-width: 560px) {
+  .pagina .orcamento-mecanico .orcamento-total {
+    padding: 12px;
+  }
+  .pagina .orcamento-mecanico .orcamento-cabecalho {
+    padding-bottom: 12px;
+  }
+  .pagina .principal > .introducao {
+    font-size: 1rem;
+    line-height: 1.6;
+  }
+}
+.pagina form button[type="submit"]:disabled {
+  opacity: 0.5;
+}
+.pagina .bt-categoria strong {
+  font-weight: 750;
+}

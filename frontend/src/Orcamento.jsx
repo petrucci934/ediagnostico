@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { lerRascunho, salvarRascunho } from "./orcamentoRascunho.js";
+import "./Orcamento.css";
 import { criarLinkWhatsApp } from "./whatsappUtils.js";
 import {
   ListChecks,
@@ -39,17 +41,35 @@ function calcularValores(servico) {
     : { maoDeObra: preco, materiais: 0 };
 }
 
-function Orcamento({ onPrecificar, ativo, token }) {
+function OrcamentoFormulario({ onPrecificar, ativo, token, chaveRascunho }) {
+  const [inicial] = useState(() => lerRascunho(chaveRascunho));
+  const [statusRascunho, setStatusRascunho] = useState(inicial.status);
+  const [desfazerSelecao, setDesfazerSelecao] = useState(null);
+  const [catalogoCarregado, setCatalogoCarregado] = useState(false);
   const [servicos, setServicos] = useState([]);
   const [clientes, setClientes] = useState([]);
-  const [clienteId, setClienteId] = useState("");
-  const [veiculo, setVeiculo] = useState("");
-  const [observacoes, setObservacoes] = useState("");
+  const [clienteId, setClienteId] = useState(inicial.dados.clienteId);
+  const [veiculo, setVeiculo] = useState(inicial.dados.veiculo);
+  const [observacoes, setObservacoes] = useState(inicial.dados.observacoes);
   const [busca, setBusca] = useState("");
   const [filtroVeiculo, setFiltroVeiculo] = useState("Todos");
-  const [selecionados, setSelecionados] = useState([]);
+  const [selecionados, setSelecionados] = useState(inicial.dados.selecionados);
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState("");
+  const [tentativa, setTentativa] = useState(0);
+  const [erroEnvio, setErroEnvio] = useState("");
+
+  const ultimoRascunho = useRef(JSON.stringify(inicial.dados));
+
+  useEffect(() => {
+    const dados = { clienteId, veiculo, observacoes, selecionados };
+    const serializado = JSON.stringify(dados);
+    if (ultimoRascunho.current === serializado) return;
+    ultimoRascunho.current = serializado;
+    // Persist only draft fields; catalog and customer details never enter storage.
+    const status = salvarRascunho(chaveRascunho, dados);
+    setStatusRascunho(status);
+  }, [chaveRascunho, clienteId, veiculo, observacoes, selecionados]);
 
   useEffect(() => {
     if (!ativo || !token) return;
@@ -83,12 +103,27 @@ function Orcamento({ onPrecificar, ativo, token }) {
           throw new Error(dadosClientes.erro || "Erro ao carregar clientes.");
         }
 
+        if (
+          !Array.isArray(dadosServicos.itens) ||
+          !Array.isArray(dadosClientes.clientes)
+        ) {
+          throw new Error(
+            "Os dados recebidos estão incompletos. Reabra o orçamento para tentar novamente; sua seleção foi preservada.",
+          );
+        }
+
         if (atual) {
-          setServicos(dadosServicos.itens || []);
-          setClientes(dadosClientes.clientes || []);
+          setServicos(dadosServicos.itens);
+          setCatalogoCarregado(true);
+          setClientes(dadosClientes.clientes);
         }
       } catch (erro) {
-        if (atual) setErro(erro.message);
+        if (atual)
+          setErro(
+            erro instanceof TypeError || erro instanceof SyntaxError
+              ? "Não foi possível carregar o catálogo e os clientes. Confira sua conexão e tente novamente."
+              : erro.message,
+          );
       } finally {
         if (atual) setCarregando(false);
       }
@@ -99,14 +134,14 @@ function Orcamento({ onPrecificar, ativo, token }) {
     return () => {
       atual = false;
     };
-  }, [ativo, token]);
+  }, [ativo, token, tentativa]);
 
   const clienteSelecionado = clientes.find(
     (cliente) => String(cliente.id) === String(clienteId),
   );
 
   const itensSelecionados = servicos.filter((servico) =>
-    selecionados.includes(servico.id),
+    selecionados.includes(String(servico.id)),
   );
 
   const totalMO = itensSelecionados.reduce(
@@ -126,12 +161,18 @@ function Orcamento({ onPrecificar, ativo, token }) {
   ].sort((a, b) => a.localeCompare(b, "pt-BR"));
 
   const normalizarBusca = (texto) =>
-    texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-      .toLowerCase().trim().replace(/\s+/g, " ");
+    texto
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .trim()
+      .replace(/\s+/g, " ");
   const termosBusca = normalizarBusca(busca).split(" ").filter(Boolean);
   const servicosFiltrados = servicos.filter((servico) => {
     const texto = normalizarBusca(`${servico.nome} ${servico.categoria || ""}`);
-    const correspondeBusca = termosBusca.every((termo) => texto.includes(termo));
+    const correspondeBusca = termosBusca.every((termo) =>
+      texto.includes(termo),
+    );
 
     const correspondeFiltro =
       filtroVeiculo === "Todos" || servico.categoria === filtroVeiculo;
@@ -139,7 +180,10 @@ function Orcamento({ onPrecificar, ativo, token }) {
     return correspondeBusca && correspondeFiltro;
   });
 
-  function alternarServico(id) {
+  function alternarServico(valor) {
+    const id = String(valor);
+    setErroEnvio("");
+    setDesfazerSelecao(null);
     setSelecionados((atuais) =>
       atuais.includes(id)
         ? atuais.filter((item) => item !== id)
@@ -148,6 +192,7 @@ function Orcamento({ onPrecificar, ativo, token }) {
   }
 
   function selecionarCliente(valor) {
+    setErroEnvio("");
     setClienteId(valor);
 
     const cliente = clientes.find((item) => String(item.id) === String(valor));
@@ -157,12 +202,16 @@ function Orcamento({ onPrecificar, ativo, token }) {
 
   function enviarWhatsApp() {
     if (!clienteSelecionado?.telefone) {
-      alert("O cliente selecionado não possui telefone cadastrado.");
+      setErroEnvio(
+        "Selecione um cliente com telefone cadastrado para enviar por WhatsApp. Você pode imprimir ou salvar a proposta em PDF.",
+      );
       return;
     }
 
     if (!itensSelecionados.length) {
-      alert("Selecione pelo menos um serviço.");
+      setErroEnvio(
+        "Selecione pelo menos um serviço antes de enviar a proposta.",
+      );
       return;
     }
 
@@ -203,7 +252,11 @@ Obrigado pela confiança! Será um prazer cuidar do seu veículo elétrico. 🤝
 ⚡ *E-Diagnóstico*
 Tecnologia e precisão para cuidar do seu veículo elétrico.`;
 
-    const urlWhatsApp = criarLinkWhatsApp(telefone, mensagem, navigator.userAgent);
+    const urlWhatsApp = criarLinkWhatsApp(
+      telefone,
+      mensagem,
+      navigator.userAgent,
+    );
 
     window.open(urlWhatsApp, "_blank", "noopener,noreferrer");
   }
@@ -211,17 +264,199 @@ Tecnologia e precisão para cuidar do seu veículo elétrico.`;
   return (
     <section className="orcamento-mecanico" aria-labelledby="titulo-orcamento">
       <header className="orcamento-cabecalho">
-        <span className="etiqueta">ATENDIMENTO AO CLIENTE</span>
-        <h2 id="titulo-orcamento">Selecionar Serviços</h2>
+        <h1 id="titulo-orcamento">Orçamento</h1>
         <p className="orcamento-descricao">
           Selecione os serviços e prepare uma proposta para o cliente.
         </p>
       </header>
 
-      {erro && <p className="orcamento-erro">{erro}</p>}
-      {carregando && <p>Carregando catálogo e clientes...</p>}
+      <p className="orcamento-rascunho" role="status">
+        {statusRascunho === "salvo"
+          ? "Rascunho salvo neste dispositivo"
+          : statusRascunho === "novo"
+            ? "O rascunho será salvo neste dispositivo quando você editar."
+            : "Salvamento local indisponível. Mantenha esta tela aberta para preservar o orçamento."}
+      </p>
+      {catalogoCarregado &&
+        !carregando &&
+        !erro &&
+        selecionados.some(
+          (id) => !servicos.some((item) => String(item.id) === id),
+        ) && (
+          <p className="orcamento-erro" role="status">
+            Há serviços do rascunho que não estão mais no catálogo. Eles foram
+            preservados no rascunho, mas não entram no total nem na proposta.
+            Revise antes de enviar.
+          </p>
+        )}
+      {catalogoCarregado &&
+        !carregando &&
+        !erro &&
+        clienteId &&
+        !clienteSelecionado && (
+          <p className="orcamento-erro" role="status">
+            O cliente do rascunho não está disponível. Selecione outro cliente
+            antes de enviar.
+          </p>
+        )}
+      {erro && (
+        <div className="orcamento-estado-erro">
+          <p role="alert">{erro}</p>
+          <button
+            type="button"
+            onClick={() => setTentativa((atual) => atual + 1)}
+          >
+            Tentar carregar catálogo e clientes novamente
+          </button>
+        </div>
+      )}
+      {carregando && <p role="status">Carregando catálogo e clientes...</p>}
 
       <div className="orcamento-layout">
+        <aside className="orcamento-resumo">
+          <div className="orcamento-titulo-painel">
+            <div>
+              <h3>Resumo do orçamento</h3>
+              <p>Confira os valores e os itens selecionados.</p>
+            </div>
+          </div>
+
+          <div className="orcamento-indicadores">
+            <div>
+              <span>
+                <ListChecks size={17} /> Serviços
+              </span>
+              <strong>{itensSelecionados.length}</strong>
+            </div>
+            <div>
+              <span>
+                <Wrench size={17} /> Mão de obra
+              </span>
+              <strong>{moeda(totalMO)}</strong>
+            </div>
+            <div>
+              <span>
+                <Database size={17} /> Materiais
+              </span>
+              <strong>{moeda(totalMA)}</strong>
+            </div>
+          </div>
+
+          <div className="orcamento-total">
+            <span>
+              <Calculator size={19} /> Total do orçamento
+            </span>
+            <strong>{moeda(total)}</strong>
+          </div>
+
+          <div className="orcamento-identificacao">
+            <label>
+              <UserRound size={17} />
+              Cliente
+              <select
+                value={clienteId}
+                onChange={(e) => selecionarCliente(e.target.value)}
+              >
+                <option value="">Selecione um cliente</option>
+                {clienteId && !clienteSelecionado && (
+                  <option value={clienteId}>
+                    Cliente do rascunho indisponível
+                  </option>
+                )}
+                {clientes.map((cliente) => (
+                  <option key={cliente.id} value={cliente.id}>
+                    {cliente.nome}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label>
+              Veículo
+              <input
+                value={veiculo}
+                onChange={(e) => setVeiculo(e.target.value)}
+                placeholder="Marca e modelo"
+              />
+            </label>
+
+            <details className="orcamento-opcionais">
+              <summary>Observações (opcional)</summary>
+              <label>
+                <FileText size={17} /> Observações
+                <textarea
+                  value={observacoes}
+                  onChange={(e) => setObservacoes(e.target.value)}
+                  placeholder="Prazo, condições ou detalhes..."
+                  rows={3}
+                />
+              </label>
+            </details>
+          </div>
+
+          <div className="orcamento-itens-cabecalho">
+            <strong>Serviços selecionados</strong>
+            <button
+              type="button"
+              onClick={() => {
+                setDesfazerSelecao([...selecionados]);
+                setSelecionados([]);
+              }}
+              disabled={!selecionados.length}
+            >
+              <Trash2 size={15} /> Limpar
+            </button>
+          </div>
+
+          {desfazerSelecao && (
+            <p className="orcamento-desfazer" role="status">
+              Seleção de serviços limpa.{" "}
+              <button
+                type="button"
+                onClick={() => {
+                  setSelecionados(desfazerSelecao);
+                  setDesfazerSelecao(null);
+                }}
+              >
+                Desfazer
+              </button>
+            </p>
+          )}
+          {itensSelecionados.length ? (
+            <details className="orcamento-detalhes-selecao">
+              <summary>
+                Ver serviços selecionados ({itensSelecionados.length})
+              </summary>
+              <div className="orcamento-itens-selecionados">
+                {itensSelecionados.map((servico) => (
+                  <div className="orcamento-item-resumo" key={servico.id}>
+                    <div>
+                      <strong>{servico.nome}</strong>
+                      <small>
+                        {moeda(
+                          calcularValores(servico).maoDeObra +
+                            calcularValores(servico).materiais,
+                        )}
+                      </small>
+                    </div>
+                    <button
+                      type="button"
+                      className="orcamento-remover-item"
+                      onClick={() => alternarServico(servico.id)}
+                      aria-label={`Remover ${servico.nome}`}
+                    >
+                      <X size={17} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </details>
+          ) : (
+            <div className="orcamento-resumo-vazio">
+              Selecione serviços na lista de serviços cadastrados.
+            </div>
+          )}
+        </aside>
         <div className="orcamento-painel-servicos">
           <div className="orcamento-titulo-painel">
             <div>
@@ -265,7 +500,7 @@ Tecnologia e precisão para cuidar do seu veículo elétrico.`;
             <div className="orcamento-lista-servicos">
               {servicosFiltrados.map((servico) => {
                 const valores = calcularValores(servico);
-                const marcado = selecionados.includes(servico.id);
+                const marcado = selecionados.includes(String(servico.id));
 
                 return (
                   <label
@@ -321,9 +556,13 @@ Tecnologia e precisão para cuidar do seu veículo elétrico.`;
               <p>
                 {servicos.length
                   ? "Nenhum serviço corresponde à sua busca."
-                  : "Nenhum serviço cadastrado."}
+                  : carregando
+                    ? "Carregando serviços…"
+                    : erro
+                      ? "Não foi possível carregar o catálogo."
+                      : "Nenhum serviço cadastrado."}
               </p>
-              {!servicos.length && (
+              {!servicos.length && !carregando && !erro && (
                 <button type="button" onClick={onPrecificar}>
                   Ir para Precificar
                 </button>
@@ -331,127 +570,20 @@ Tecnologia e precisão para cuidar do seu veículo elétrico.`;
             </div>
           )}
         </div>
-
-        <aside className="orcamento-resumo">
-          <div className="orcamento-titulo-painel">
-            <div>
-              <h3>Resumo do orçamento</h3>
-              <p>Confira os valores e os itens selecionados.</p>
-            </div>
-          </div>
-
-          <div className="orcamento-indicadores">
-            <div>
-              <span>
-                <ListChecks size={17} /> Serviços
-              </span>
-              <strong>{itensSelecionados.length}</strong>
-            </div>
-            <div>
-              <span>
-                <Wrench size={17} /> Mão de obra
-              </span>
-              <strong>{moeda(totalMO)}</strong>
-            </div>
-            <div>
-              <span>
-                <Database size={17} /> Materiais
-              </span>
-              <strong>{moeda(totalMA)}</strong>
-            </div>
-          </div>
-
-          <div className="orcamento-total">
-            <span>
-              <Calculator size={19} /> Total do orçamento
-            </span>
-            <strong>{moeda(total)}</strong>
-          </div>
-
-          <div className="orcamento-identificacao">
-            <label>
-              <UserRound size={17} />
-              cliente
-              <select
-                value={clienteId}
-                onChange={(e) => selecionarCliente(e.target.value)}
-              >
-                <option value="">Selecione um cliente</option>
-                {clientes.map((cliente) => (
-                  <option key={cliente.id} value={cliente.id}>
-                    {cliente.nome}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label>
-              Veículo
-              <input
-                value={veiculo}
-                onChange={(e) => setVeiculo(e.target.value)}
-                placeholder="Marca e modelo"
-              />
-            </label>
-
-            <label>
-              <FileText size={17} /> Observações
-              <textarea
-                value={observacoes}
-                onChange={(e) => setObservacoes(e.target.value)}
-                placeholder="Prazo, condições ou detalhes..."
-                rows={3}
-              />
-            </label>
-          </div>
-
-          <div className="orcamento-itens-cabecalho">
-            <strong>Serviços selecionados</strong>
-            <button
-              type="button"
-              onClick={() => setSelecionados([])}
-              disabled={!selecionados.length}
-            >
-              <Trash2 size={15} /> Limpar
-            </button>
-          </div>
-
-          {itensSelecionados.length ? (
-            <div className="orcamento-itens-selecionados">
-              {itensSelecionados.map((servico) => (
-                <div className="orcamento-item-resumo" key={servico.id}>
-                  <div>
-                    <strong>{servico.nome}</strong>
-                    <small>
-                      {moeda(
-                        calcularValores(servico).maoDeObra +
-                          calcularValores(servico).materiais,
-                      )}
-                    </small>
-                  </div>
-                  <button
-                    type="button"
-                    className="orcamento-remover-item"
-                    onClick={() => alternarServico(servico.id)}
-                    aria-label={`Remover ${servico.nome}`}
-                  >
-                    <X size={17} />
-                  </button>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="orcamento-resumo-vazio">
-              Selecione serviços na lista ao lado.
-            </div>
-          )}
-
+        <div className="orcamento-envio">
+          {" "}
           <div className="orcamento-acoes">
             <button
               type="button"
               className="botao-whatsapp-orcamento"
               onClick={enviarWhatsApp}
-              disabled={!itensSelecionados.length}
+              disabled={
+                !itensSelecionados.length ||
+                carregando ||
+                Boolean(erro) ||
+                !clienteSelecionado?.telefone
+              }
+              aria-describedby="orcamento-dica-envio"
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
@@ -473,21 +605,38 @@ Tecnologia e precisão para cuidar do seu veículo elétrico.`;
               type="button"
               className="botao-imprimir-orcamento"
               onClick={() => window.print()}
-              disabled={!itensSelecionados.length}
+              disabled={
+                !itensSelecionados.length || carregando || Boolean(erro)
+              }
             >
-              <FileText size={19} /> Gerar PDF do orçamento
+              <FileText size={19} /> Imprimir / salvar PDF
             </button>
 
             <small>{itensSelecionados.length} serviço(s) selecionado(s)</small>
           </div>
-
+          <p id="orcamento-dica-envio" className="orcamento-aviso-envio">
+            {!itensSelecionados.length
+              ? "Selecione serviços para liberar a impressão e o envio."
+              : !clienteSelecionado
+                ? "Selecione um cliente com telefone para enviar por WhatsApp. A impressão já está disponível."
+                : !clienteSelecionado.telefone
+                  ? "Este cliente não possui telefone cadastrado. Você pode imprimir ou salvar a proposta em PDF."
+                  : "A mensagem será aberta no WhatsApp para você conferir antes de enviar."}
+          </p>
+          {erroEnvio && <p role="alert">{erroEnvio}</p>}
           <p className="orcamento-aviso-envio">
             Confira os dados e os valores antes de enviar ou imprimir a
             proposta.
           </p>
-        </aside>
+        </div>
       </div>
     </section>
+  );
+}
+
+function Orcamento(props) {
+  return (
+    <OrcamentoFormulario key={props.chaveRascunho || "sem-chave"} {...props} />
   );
 }
 

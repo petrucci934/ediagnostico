@@ -1,0 +1,101 @@
+.orcamento-mecanico .orcamento-cabecalho {
+  margin-bottom: 12px;
+  padding: 0;
+}
+.orcamento-mecanico .orcamento-cabecalho h1 {
+  margin: 0 0 6px;
+  font-size: clamp(1.6rem, 3vw, 2.1rem);
+  line-height: 1.15;
+  color: #f1f6fc;
+}
+.orcamento-mecanico .orcamento-descricao {
+  margin: 0;
+}
+.orcamento-mecanico .orcamento-rascunho {
+  margin: 8px 0 16px;
+  color: #bfcedf;
+  font-size: 14px;
+}
+.orcamento-mecanico .orcamento-titulo-painel {
+  margin-bottom: 14px;
+}
+.orcamento-mecanico .orcamento-resumo {
+  padding: 18px;
+}
+.orcamento-mecanico .orcamento-indicadores {
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.orcamento-mecanico .orcamento-indicadores > div {
+  padding: 10px;
+}
+.orcamento-mecanico .orcamento-total {
+  padding: 14px;
+  margin-bottom: 14px;
+}
+.orcamento-mecanico .orcamento-identificacao {
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.orcamento-mecanico .orcamento-desfazer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  background: #182b3e;
+  color: #e1ecf8;
+  border-radius: 12px;
+}
+.orcamento-mecanico .orcamento-desfazer button {
+  min-height: 44px;
+  padding: 8px 12px;
+  color: #cbff75;
+  background: #0b1b2b;
+  border: 1px solid #8fb750;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.orcamento-mecanico :is(input, select, textarea) {
+  min-width: 0;
+  font-size: 16px;
+  caret-color: #c7ff00;
+}
+.orcamento-mecanico :is(button, input, select, textarea):focus-visible {
+  outline: 3px solid #c7ff00;
+  outline-offset: 3px;
+}
+.orcamento-mecanico :is(strong, p, label, small) {
+  overflow-wrap: anywhere;
+}
+.orcamento-mecanico .orcamento-servico-preco {
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 700px) {
+  .orcamento-mecanico .orcamento-layout {
+    display: flex;
+    flex-direction: column;
+  }
+  .orcamento-mecanico .orcamento-resumo {
+    order: -1;
+    width: 100%;
+    box-sizing: border-box;
+    position: static;
+  }
+  .orcamento-mecanico .orcamento-indicadores {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .orcamento-mecanico .orcamento-indicadores > div {
+    flex: 1 1 100px;
+  }
+  .orcamento-mecanico .orcamento-itens-selecionados {
+    max-height: 180px;
+    overflow-y: auto;
+  }
+}
+@media print {
+  .orcamento-mecanico :is(.orcamento-rascunho, .orcamento-desfazer) {
+    display: none;
+  }
+}

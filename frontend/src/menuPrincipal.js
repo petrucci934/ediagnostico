@@ -71,9 +71,26 @@ export function obterMenuPrincipal({
         ];
   }
   if (perfilAtual === "mecanico")
-    return [diagnostico, ...itensMecanico].sort((a, b) =>
-      a.texto.localeCompare(b.texto, "pt-BR"),
-    );
+    return [
+      { ...diagnostico, grupo: "atendimento" },
+      ...[
+        "novo-teste",
+        "historico-testes",
+        "orcamento",
+        "atendimentos",
+        "trilha-conhecimento",
+        "biblioteca",
+        "precificacao",
+        "cadastros",
+      ].map((id) => ({
+        ...itensMecanico.find((item) => item.id === id),
+        grupo: ["trilha-conhecimento", "biblioteca"].includes(id)
+          ? "conhecimento"
+          : ["precificacao", "cadastros"].includes(id)
+            ? "oficina"
+            : "atendimento",
+      })),
+    ];
   if (
     perfilAtual === "cliente" ||
     (!perfilAtual && perfilEscolhido === "cliente")
@@ -89,4 +106,20 @@ export function itemMenuAtivo(item, estado) {
   if (item.abaCadastroInicial)
     return estado.abaCadastroInicial === item.abaCadastroInicial;
   return true;
+}
+
+export function agruparMenuPrincipal(itens) {
+  if (!itens.some((item) => item.grupo))
+    return [{ id: "principal", titulo: "", itens }];
+  return [
+    ["atendimento", "Atendimento"],
+    ["conhecimento", "Conhecimento"],
+    ["oficina", "Oficina"],
+  ]
+    .map(([id, titulo]) => ({
+      id,
+      titulo,
+      itens: itens.filter((item) => item.grupo === id),
+    }))
+    .filter((grupo) => grupo.itens.length);
 }

@@ -1,5 +1,14 @@
+import { Pencil, ChevronDown } from "lucide-react";
+import "./ConfiguracaoCustos.css";
+import { comportamentoRolagem } from "./preferenciasInterface.js";
 import { calcularCustoHora, calcularHoras } from "./calculosPrecificacao";
 import { useEffect, useRef, useState } from "react";
+import {
+  assinaturaBase,
+  validarBase,
+  baseConfirmada,
+  atualizarConfiguracao,
+} from "./basePrecificacao";
 
 const CHAVE_PRECIFICACAO = "ediagnostico-precificacao";
 
@@ -170,14 +179,16 @@ function Precificacao({ token }) {
   }, [servicosOficina]);
 
   function atualizarCampo(chave, valor) {
-    setConfiguracao((atual) => ({ ...atual, [chave]: valor }));
+    setConfiguracao((atual) => atualizarConfiguracao(atual, chave, valor));
   }
 
   function atualizarDespesa(chave, valor) {
-    setConfiguracao((atual) => ({
-      ...atual,
-      despesas: { ...atual.despesas, [chave]: valor },
-    }));
+    setConfiguracao((atual) =>
+      atualizarConfiguracao(atual, "despesas", {
+        ...atual.despesas,
+        [chave]: valor,
+      }),
+    );
   }
 
   const horasSemana = calcularHoras(inicioSemana, fimSemana, almocoSemana);
@@ -199,14 +210,22 @@ function Precificacao({ token }) {
     produtividade,
   });
 
+  const errosBase = validarBase(configuracao);
+  const confirmada = baseConfirmada(configuracao);
+
   const custoMO = custoHora * Number(horasServico / 60);
   const custoServico = custoMO + Number(pecas);
   const calculoValido =
+    [horasServico, pecas, margem, custoHora].every(
+      (valor) => valor !== "" && Number.isFinite(Number(valor)),
+    ) &&
     Number(horasServico) >= 15 &&
     Number(pecas) >= 0 &&
     Number(margem) >= 0 &&
     Number(margem) < 100 &&
-    horasProdutivas > 0;
+    horasProdutivas > 0 &&
+    Number.isFinite(custoServico) &&
+    Number.isFinite(custoServico / (1 - Number(margem) / 100));
 
   const precoServico =
     margem >= 0 && margem < 100 ? custoServico / (1 - Number(margem) / 100) : 0;
@@ -221,7 +240,7 @@ function Precificacao({ token }) {
     evento.preventDefault();
     if (salvandoServico) return;
     const nome = novoServico.nome.trim();
-    if (!nome || !calculoValido) return;
+    if (!nome || !calculoValido || !confirmada) return;
     setSucessoServico("");
     setErroServico("");
     setSalvandoServico(true);
@@ -316,7 +335,7 @@ function Precificacao({ token }) {
     setSucessoServico("");
     nomeServicoRef.current?.focus();
     nomeServicoRef.current?.scrollIntoView({
-      behavior: "smooth",
+      behavior: comportamentoRolagem(),
       block: "center",
     });
   }
@@ -328,7 +347,6 @@ function Precificacao({ token }) {
 
   return (
     <section className="principal tela-precificacao">
-      <span className="etiqueta">ÁREA DO MECÂNICO</span>
 
       <h1>Precificação de serviços</h1>
       <p className="introducao">
@@ -336,34 +354,52 @@ function Precificacao({ token }) {
       </p>
 
       <div className="precificacao">
-        <details className="configuracao-oficina">
+        <details className="configuracao-oficina" open={!confirmada}>
           <summary>
-            <span>Configurações da oficina</span>
-            <span className="precificacao-hora">
-              Custo da hora: <strong>{moeda(custoHora)}</strong> · Ajustar
+            <span className="custos-resumo-texto">
+              <strong>Custos da oficina</strong>
+              <span>Edite despesas, jornada e produtividade.</span>
+            </span>
+            <span className="custos-resumo-acoes">
+              <span className="precificacao-hora">
+                Custo da hora <strong>{moeda(custoHora)}</strong>
+              </span>
+              <span className="custos-editar">
+                <Pencil size={17} aria-hidden="true" />
+                <span>Editar custos</span>
+                <ChevronDown className="custos-chevron" size={18} aria-hidden="true" />
+              </span>
             </span>
           </summary>
+          <p role="status">
+            {confirmada
+              ? "Custos, jornada e produtividade confirmados. Alterações nesta base exigem nova revisão."
+              : "Simulação com base não confirmada. Revise os custos, a jornada e a produtividade antes de usar o preço no catálogo. Os valores iniciais são um exemplo."}
+          </p>
           <h2>1. Jornada de trabalho</h2>
 
           <div className="grupo-precificacao">
             <h3>Segunda a sexta-feira</h3>
 
-            <label>Horário de entrada</label>
+            <label htmlFor="preco-inicioSemana">Horário de entrada</label>
             <input
+              id="preco-inicioSemana"
               type="time"
               value={inicioSemana}
               onChange={(e) => atualizarCampo("inicioSemana", e.target.value)}
             />
 
-            <label>Horário de saída</label>
+            <label htmlFor="preco-fimSemana">Horário de saída</label>
             <input
+              id="preco-fimSemana"
               type="time"
               value={fimSemana}
               onChange={(e) => atualizarCampo("fimSemana", e.target.value)}
             />
 
-            <label>Almoço (minutos por dia)</label>
+            <label htmlFor="preco-almocoSemana">Almoço (minutos por dia)</label>
             <input
+              id="preco-almocoSemana"
               type="number"
               min="0"
               value={almocoSemana}
@@ -374,22 +410,25 @@ function Precificacao({ token }) {
           <div className="grupo-precificacao">
             <h3>Sábado</h3>
 
-            <label>Horário de entrada</label>
+            <label htmlFor="preco-inicioSabado">Horário de entrada</label>
             <input
+              id="preco-inicioSabado"
               type="time"
               value={inicioSabado}
               onChange={(e) => atualizarCampo("inicioSabado", e.target.value)}
             />
 
-            <label>Horário de saída</label>
+            <label htmlFor="preco-fimSabado">Horário de saída</label>
             <input
+              id="preco-fimSabado"
               type="time"
               value={fimSabado}
               onChange={(e) => atualizarCampo("fimSabado", e.target.value)}
             />
 
-            <label>Almoço (minutos)</label>
+            <label htmlFor="preco-almocoSabado">Almoço (minutos)</label>
             <input
+              id="preco-almocoSabado"
               type="number"
               min="0"
               value={almocoSabado}
@@ -442,10 +481,14 @@ function Precificacao({ token }) {
           <p className="total-despesas">
             Total de despesas mensais: <strong>{moeda(custos)}</strong>
           </p>
-          <label>Tempo produtivo da jornada (%)</label>
+          <label htmlFor="preco-produtividade">
+            Tempo produtivo da jornada (%)
+          </label>
           <input
+            id="preco-produtividade"
             type="number"
-            min="1"
+            min="0"
+            step="any"
             max="100"
             value={produtividade}
             onChange={(e) => atualizarCampo("produtividade", e.target.value)}
@@ -460,6 +503,32 @@ function Precificacao({ token }) {
             <p>Custo da hora técnica</p>
             <strong>{moeda(custoHora)}</strong>
           </div>
+          {!confirmada && (
+            <>
+              {errosBase.length > 0 && (
+                <ul id="preco-erros-base">
+                  {errosBase.map((erro) => (
+                    <li key={erro}>{erro}</li>
+                  ))}
+                </ul>
+              )}
+              <button
+                type="button"
+                disabled={errosBase.length > 0}
+                aria-describedby={
+                  errosBase.length ? "preco-erros-base" : undefined
+                }
+                onClick={() =>
+                  setConfiguracao((atual) => ({
+                    ...atual,
+                    baseConfirmada: assinaturaBase(atual),
+                  }))
+                }
+              >
+                Confirmar custos, jornada e produtividade
+              </button>
+            </>
+          )}
         </details>
 
         <form className="precificacao-calculo" onSubmit={adicionarServico}>
@@ -553,15 +622,25 @@ function Precificacao({ token }) {
             className="resultado-precificacao destaque-preco precificacao-resumo"
             aria-live="polite"
           >
-            <h2>Resumo do cálculo</h2>
+            <h2>
+              {confirmada
+                ? "Resumo do cálculo"
+                : "Simulação · base não confirmada"}
+            </h2>
             <p>Mão de obra — custo</p>
             <strong>{moeda(custoMO)}</strong>
             <p>Peças e materiais — custo</p>
             <strong>{moeda(Number(pecas) || 0)}</strong>
             <p>Custo estimado do serviço</p>
             <strong>{moeda(custoServico)}</strong>
-            <p>Preço sugerido ao cliente</p>
-            <strong>{calculoValido ? moeda(precoServico) : "—"}</strong>
+            <p>
+              {confirmada
+                ? "Preço sugerido ao cliente"
+                : "Preço simulado · revise a base"}
+            </p>
+            <strong className="oficina-preco-principal">
+              {calculoValido ? moeda(precoServico) : "—"}
+            </strong>
             <p>Diferença sobre o custo</p>
             <strong>
               {calculoValido ? moeda(precoServico - custoServico) : "—"}
@@ -569,10 +648,16 @@ function Precificacao({ token }) {
             <button
               className="botao-adicionar-servico"
               type="submit"
-              disabled={salvandoServico || !calculoValido}
+              disabled={salvandoServico || !calculoValido || !confirmada}
+              aria-describedby="preco-condicao-salvar"
             >
               {salvandoServico ? "Salvando..." : "Salvar no catálogo"}
             </button>
+            <p id="preco-condicao-salvar">
+              {!confirmada
+                ? "Para salvar no catálogo, configure e confirme a base da oficina acima. Você pode continuar simulando."
+                : "Base confirmada. Para salvar, informe o nome e mantenha os valores do serviço válidos."}
+            </p>
             {!calculoValido && (
               <p role="alert">
                 Confira a jornada, produtividade, duração mínima de 15 minutos,
@@ -592,7 +677,6 @@ function Precificacao({ token }) {
           className="catalogo-servicos-oficina"
           aria-labelledby="titulo-catalogo-servicos"
         >
-          <span className="etiqueta">CATÁLOGO DA OFICINA</span>
           <h2 id="titulo-catalogo-servicos">Serviços cadastrados</h2>
           <p role="status">
             {servicosDoVeiculo.length} serviços para {novoServico.categoria}.

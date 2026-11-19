@@ -3,10 +3,7 @@ import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
-  Calculator,
-  CircuitBoard,
   GraduationCap,
-  Wrench,
   ChevronDown,
   Cpu,
   Route,
@@ -225,105 +222,56 @@ export function CardTrilhaConhecimento({ onAbrir }) {
 }
 
 function CardsFerramentas({ onAbrir }) {
+  const ferramentas = [
+    {
+      id: "calculadora",
+      titulo: "Calculadora de bateria",
+      descricao: "Compare tensão, capacidade e autonomia estimada.",
+      acao: "Abrir calculadora",
+      imagem: "/images/trilha/calculadora.webp",
+    },
+    {
+      id: "pack",
+      titulo: "Monte seu pack",
+      descricao: "Entenda série, paralelo e conexões de níquel.",
+      acao: "Explorar pack",
+      imagem: "/images/trilha/pack-celulas-v2.webp",
+    },
+    {
+      id: "bancada",
+      titulo: "Bancada da Controladora",
+      descricao: "Pratique medições e compare suas leituras.",
+      acao: "Abrir bancada",
+      imagem: "/images/trilha/bancada.webp",
+    },
+  ];
   return (
     <section className="tc-ferramentas" aria-labelledby="tc-ferramentas-titulo">
       <h2 id="tc-ferramentas-titulo" className="tc-titulo-secao">
-        <Wrench size={22} aria-hidden="true" /> Ferramentas de aprendizado
+        Aprenda na prática
       </h2>
       <div className="tc-ferramentas-grid">
-        <button
-          id="tc-ferramenta-calculadora"
-          type="button"
-          className="tc-ferramenta-card tc-card-calculadora"
-          onClick={() => onAbrir("calculadora")}
-        >
-          <span className="tc-ferramenta-miniatura" aria-hidden="true">
-            <Calculator size={42} />
-            <span className="tc-mini-calculadora">
-              <span>
-                <small>TENSÃO NOMINAL</small>
-                <small>ENERGIA</small>
-              </span>
-              <span>
-                <b>46,8 V</b>
-                <b>936 Wh</b>
-              </span>
-              <span className="tc-mini-rodape">
-                Simule sua bateria <span>V · Ah · km</span>
+        {ferramentas.map((item) => (
+          <button
+            key={item.id}
+            id={`tc-ferramenta-${item.id}`}
+            type="button"
+            className={`tc-ferramenta-card tc-card-${item.id}`}
+            onClick={() => onAbrir(item.id)}
+            aria-labelledby={`tc-ferramenta-${item.id}-titulo`}
+          >
+            <span className="tc-ferramenta-miniatura" aria-hidden="true">
+              <img src={item.imagem} alt="" width="720" height="480" decoding="async" />
+            </span>
+            <span className="tc-ferramenta-descricao">
+              <strong id={`tc-ferramenta-${item.id}-titulo`}>{item.titulo}</strong>
+              <span>{item.descricao}</span>
+              <span className="tc-ferramenta-acao">
+                {item.acao} <ArrowRight size={21} aria-hidden="true" />
               </span>
             </span>
-          </span>
-          <span className="tc-ferramenta-descricao">
-            <small>CALCULE E COMPARE</small>
-            <strong>Calculadora de bateria</strong>
-            <span>
-              Explore tensão, energia e autonomia estimada de veículos
-              elétricos.
-            </span>
-            <span className="tc-ferramenta-acao">
-              Abrir calculadora <ArrowRight size={19} aria-hidden="true" />
-            </span>
-          </span>
-        </button>
-        <button
-          id="tc-ferramenta-pack"
-          type="button"
-          className="tc-ferramenta-card tc-card-pack"
-          onClick={() => onAbrir("pack")}
-        >
-          <span className="tc-ferramenta-miniatura" aria-hidden="true">
-            <span className="tc-mini-pack">
-              {[0, 1, 2].map((grupo) => (
-                <span
-                  className={`tc-mini-grupo tc-mini-grupo-${grupo}`}
-                  key={grupo}
-                >
-                  <span className="tc-mini-celula">
-                    {grupo === 1 ? "−" : "+"}
-                  </span>
-                  <span className="tc-mini-celula">
-                    {grupo === 1 ? "−" : "+"}
-                  </span>
-                </span>
-              ))}
-            </span>
-          </span>
-          <span className="tc-ferramenta-descricao">
-            <small>MONTE E ENTENDA</small>
-            <strong>Monte seu pack</strong>
-            <span>
-              Visualize série, paralelo, chapas de níquel e os pontos da BMS.
-            </span>
-            <span className="tc-ferramenta-acao">
-              Explorar o pack <ArrowRight size={19} aria-hidden="true" />
-            </span>
-          </span>
-        </button>
-        <button
-          id="tc-ferramenta-bancada"
-          type="button"
-          className="tc-ferramenta-card tc-card-bancada"
-          onClick={() => onAbrir("bancada")}
-        >
-          <span className="tc-ferramenta-miniatura" aria-hidden="true">
-            <CircuitBoard size={40} />
-            <span className="tc-mini-bancada">
-              <b>0,55 V</b>
-              <span>Ω · µF · ▷|</span>
-            </span>
-          </span>
-          <span className="tc-ferramenta-descricao">
-            <small>TESTE E COMPARE</small>
-            <strong>Bancada da Controladora</strong>
-            <span>
-              Explore MOSFET, capacitor, resistor, diodo e fusível com um
-              multímetro virtual.
-            </span>
-            <span className="tc-ferramenta-acao">
-              Abrir bancada <ArrowRight size={19} aria-hidden="true" />
-            </span>
-          </span>
-        </button>
+          </button>
+        ))}
       </div>
     </section>
   );
@@ -415,15 +363,12 @@ export default function TrilhaConhecimento({ token, onVoltar }) {
             <ArrowLeft size={18} aria-hidden="true" /> Voltar
           </button>
           <header className="tc-catalogo-cabecalho">
-            <span className="tc-etiqueta">APRENDA PASSO A PASSO</span>
             <div className="tc-catalogo-titulo">
               <BookOpen aria-hidden="true" />
               <h1 id="tc-titulo">Trilha do Conhecimento</h1>
             </div>
-            <h2>Entenda. Simule. Aprenda.</h2>
             <p>
-              Da base elétrica à prática na oficina. Explore as ferramentas e
-              siga seu caminho de aprendizado.
+              Entenda os conceitos. Explore as ferramentas. Pratique.
             </p>
           </header>
           <CardsFerramentas onAbrir={setFerramenta} />

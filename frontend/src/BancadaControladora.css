@@ -633,44 +633,6 @@
   outline: 2px solid #c7ff00;
   outline-offset: 3px;
 }
-.tc-card-bancada .tc-ferramenta-miniatura {
-  background: radial-gradient(ellipse at 50% 100%, #244b62, #071a2c 85%);
-}
-.pagina .tc-card-bancada {
-  border-color: #31bbd2;
-  background: #0b2c3b;
-}
-.tc-card-bancada .tc-ferramenta-descricao > small {
-  color: #8be5ed;
-}
-.tc-mini-bancada {
-  display: grid;
-  gap: 12px;
-  padding: 14px 30px;
-  border: 2px solid #ed9628;
-  border-radius: 15px;
-  background: #1a3039;
-}
-.tc-mini-bancada b {
-  padding: 7px 14px;
-  background: #b7cbaa;
-  color: #213a2c;
-  border-radius: 5px;
-  font:
-    700 26px ui-monospace,
-    monospace;
-}
-.tc-mini-bancada > span {
-  color: #c8f66a;
-  text-align: center;
-  letter-spacing: 0.2em;
-  font-size: 14px;
-}
-@media (min-width: 1150px) {
-  .tc-catalogo .tc-ferramentas-grid:has(.tc-card-bancada) {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
 @media (max-width: 850px) {
   .bc-exercicios {
     margin-right: 22%;

@@ -1,0 +1,45 @@
+.pagina .tela-precificacao .configuracao-oficina > summary { margin: -8px; }
+.pagina .tela-precificacao .configuracao-oficina > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 20px;
+  list-style: none;
+  cursor: pointer;
+}
+.configuracao-oficina > summary::-webkit-details-marker { display: none; }
+.custos-resumo-texto { display: grid; gap: 5px; }
+.custos-resumo-texto > strong { color: #f2f7fc; font-size: 18px; }
+.custos-resumo-texto > span { color: #bdd1df; font-size: 14px; line-height: 1.5; }
+.custos-resumo-acoes { display: flex; align-items: center; gap: 24px; }
+.pagina .tela-precificacao .precificacao-hora {
+  display: grid;
+  gap: 4px;
+  color: #bdd1df;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.pagina .tela-precificacao .precificacao-hora strong { color: #c7ff00; font-size: 22px; }
+.custos-editar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 46px;
+  padding: 10px 16px;
+  box-sizing: border-box;
+  border: 1px solid #c7ff00;
+  border-radius: 8px;
+  background: #c7ff00;
+  color: #102000;
+  font-size: 16px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.configuracao-oficina > summary:hover .custos-editar { background: #d7ff4d; }
+.configuracao-oficina[open] .custos-chevron { transform: rotate(180deg); }
+@media (max-width: 650px) {
+  .pagina .tela-precificacao .configuracao-oficina > summary { align-items: stretch; flex-direction: column; gap: 16px; padding: 16px; }
+  .custos-resumo-acoes { justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+}
