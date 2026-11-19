@@ -4,6 +4,7 @@ import {
   ArrowRight,
   BookOpen,
   Calculator,
+  CircuitBoard,
   GraduationCap,
   Wrench,
   ChevronDown,
@@ -14,6 +15,7 @@ import {
 import "./TrilhaConhecimento.css";
 import CalculadoraBateria from "./CalculadoraBateria";
 import MontePack from "./MontePack";
+import BancadaControladora from "./BancadaControladora";
 
 const apresentacao = {
   eletrica: { Icone: Zap, cor: "amarela" },
@@ -297,6 +299,31 @@ function CardsFerramentas({ onAbrir }) {
             </span>
           </span>
         </button>
+        <button
+          id="tc-ferramenta-bancada"
+          type="button"
+          className="tc-ferramenta-card tc-card-bancada"
+          onClick={() => onAbrir("bancada")}
+        >
+          <span className="tc-ferramenta-miniatura" aria-hidden="true">
+            <CircuitBoard size={40} />
+            <span className="tc-mini-bancada">
+              <b>0,55 V</b>
+              <span>Ω · µF · ▷|</span>
+            </span>
+          </span>
+          <span className="tc-ferramenta-descricao">
+            <small>TESTE E COMPARE</small>
+            <strong>Bancada da Controladora</strong>
+            <span>
+              Explore MOSFET, capacitor, resistor, diodo e fusível com um
+              multímetro virtual.
+            </span>
+            <span className="tc-ferramenta-acao">
+              Abrir bancada <ArrowRight size={19} aria-hidden="true" />
+            </span>
+          </span>
+        </button>
       </div>
     </section>
   );
@@ -340,10 +367,13 @@ export default function TrilhaConhecimento({ token, onVoltar }) {
           <button
             type="button"
             className="tc-voltar"
+            aria-label="Voltar à Trilha do Conhecimento"
             onClick={voltarDasFerramentas}
           >
-            <ArrowLeft size={18} aria-hidden="true" /> Voltar à Trilha do
-            Conhecimento
+            <ArrowLeft size={18} aria-hidden="true" />
+            {ferramenta === "bancada"
+              ? "Trilha do Conhecimento"
+              : "Voltar à Trilha do Conhecimento"}
           </button>
           <h1
             id="tc-ferramenta-titulo"
@@ -353,9 +383,17 @@ export default function TrilhaConhecimento({ token, onVoltar }) {
           >
             {ferramenta === "pack"
               ? "Monte seu pack"
-              : "Calculadora de bateria"}
+              : ferramenta === "bancada"
+                ? "Bancada da Controladora"
+                : "Calculadora de bateria"}
           </h1>
-          {ferramenta === "pack" ? <MontePack /> : <CalculadoraBateria />}
+          {ferramenta === "pack" ? (
+            <MontePack />
+          ) : ferramenta === "bancada" ? (
+            <BancadaControladora />
+          ) : (
+            <CalculadoraBateria />
+          )}
         </>
       ) : aulaId && trilhaAtual ? (
         <AulaConhecimento
