@@ -690,3 +690,9 @@
 @media (max-width: 650px) {
   .tc-ferramenta-descricao > strong { min-height: 0; }
 }
+@media (min-width: 651px) {
+  .tc-ferramentas-grid:has(.tc-card-testador) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 1450px) {
+  .tc-ferramentas-grid:has(.tc-card-testador) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

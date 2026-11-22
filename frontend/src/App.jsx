@@ -1,3 +1,4 @@
+import { EVENTO_SESSAO_ENCERRADA, expiracaoToken } from "./sessao.js";
 import { comportamentoRolagem } from "./preferenciasInterface.js";
 import {
   Children,
@@ -899,6 +900,55 @@ function App() {
     try { localStorage.setItem("ediagnostico-historico", JSON.stringify(historico)); } catch { /* Mantém o histórico em memória quando o navegador bloqueia armazenamento. */ }
   }, [historico]);
 
+  useEffect(() => {
+    if (!token) return;
+    let timer;
+    const encerrar = (evento) => {
+      if (evento && evento.detail !== token) return;
+      try {
+        localStorage.removeItem("ediagnostico-token");
+        localStorage.removeItem("ediagnostico-usuario");
+      } catch { /* A interface também encerra a sessão sem acesso ao storage. */ }
+      setToken("");
+      setUsuarioLogado(null);
+      setPerfil("");
+      setPerfilEscolhido("");
+      setEmailLogin("");
+      setSenhaLogin("");
+      setErroLogin("");
+      setTelaAtual("diagnostico");
+      setResultado(null);
+      setErro("");
+      setSugestoes([]);
+      setProcedimentos([]);
+      setAtendimentos([]);
+      setErroAtendimentos("");
+      setTestesTecnicos([]);
+      setMenuAberto(false);
+      setMenuPerfilAberto(false);
+      window.scrollTo({ top: 0, behavior: "auto" });
+    };
+    const verificar = () => {
+      clearTimeout(timer);
+      const expiracao = expiracaoToken(token);
+      if (expiracao === null) return; // A API decidirá sobre tokens inválidos.
+      const restante = expiracao - Date.now();
+      if (restante <= 0) encerrar();
+      else timer = setTimeout(verificar, Math.min(restante, 2147483647));
+    };
+    window.addEventListener(EVENTO_SESSAO_ENCERRADA, encerrar);
+    window.addEventListener("focus", verificar);
+    document.addEventListener("visibilitychange", verificar);
+    // Agenda fora do efeito para manter as atualizações de estado assíncronas.
+    timer = setTimeout(verificar, 0);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener(EVENTO_SESSAO_ENCERRADA, encerrar);
+      window.removeEventListener("focus", verificar);
+      document.removeEventListener("visibilitychange", verificar);
+    };
+  }, [token]);
+
   async function fazerLogin(event) {
     event.preventDefault();
     setErroLogin("");
@@ -909,7 +959,6 @@ function App() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
           login: emailLogin,

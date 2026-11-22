@@ -12,6 +12,7 @@ import {
 import "./TrilhaConhecimento.css";
 import CalculadoraBateria from "./CalculadoraBateria";
 import MontePack from "./MontePack";
+import TestadorVirtual from "./TestadorVirtual";
 import BancadaControladora from "./BancadaControladora";
 
 const apresentacao = {
@@ -244,6 +245,13 @@ function CardsFerramentas({ onAbrir }) {
       acao: "Abrir bancada",
       imagem: "/images/trilha/bancada.webp",
     },
+    {
+      id: "testador",
+      titulo: "Testador virtual de motor e controladora",
+      descricao: "Pratique testes de motor, controladora, acelerador e freio.",
+      acao: "Abrir testador",
+      imagem: "/images/testador/cena-aparelho-original.webp",
+    },
   ];
   return (
     <section className="tc-ferramentas" aria-labelledby="tc-ferramentas-titulo">
@@ -333,12 +341,16 @@ export default function TrilhaConhecimento({ token, onVoltar }) {
               ? "Monte seu pack"
               : ferramenta === "bancada"
                 ? "Bancada da Controladora"
-                : "Calculadora de bateria"}
+                : ferramenta === "testador"
+                  ? "Testador virtual de motor e controladora"
+                  : "Calculadora de bateria"}
           </h1>
           {ferramenta === "pack" ? (
             <MontePack />
           ) : ferramenta === "bancada" ? (
             <BancadaControladora />
+          ) : ferramenta === "testador" ? (
+            <TestadorVirtual />
           ) : (
             <CalculadoraBateria />
           )}
