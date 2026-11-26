@@ -1,0 +1,10 @@
+.gcloudignore
+.git
+node_modules
+.env
+.env.*
+*.log
+test
+backups
+**/*.bak*
+**/*.dump

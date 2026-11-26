@@ -9,6 +9,8 @@ Aplicação para consulta de códigos de falha e procedimentos de diagnóstico d
 - `backend/schema.sql`: esquema da base para uma instalação nova.
 - `dados/manuais/`: materiais técnicos utilizados pelo projeto.
 
+Para hospedar a API no Cloud Run, consulte o [guia de implantação](GOOGLE_CLOUD.md).
+
 ## Requisitos
 
 - Node.js compatível com as versões de Vite e Express declaradas nos respectivos `package.json`.
