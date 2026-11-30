@@ -4,7 +4,7 @@ const express = require("express");
 const { Pool } = require("pg");
 const app = express();
 const PORT = process.env.PORT || 3000;
-const { configuracaoBanco, origensAdicionais } = require("./configHospedagem");
+const { configuracaoBanco, origensAdicionais, raizMateriais } = require("./configHospedagem");
 
 function normalizarUsuario(valor) {
   return String(valor || "")
@@ -161,7 +161,7 @@ const db = new Pool(configuracaoBanco(process.env));
 
 registrarRotasBiblioteca({ app, db, autenticarToken, exigirEditor });
 registrarRotasConhecimento({ app, db, autenticarToken, exigirEditor });
-registrarArquivosBiblioteca({ app, db, raiz: process.env.MEDIA_ROOT || undefined });
+registrarArquivosBiblioteca({ app, db, raiz: raizMateriais(process.env) });
 
 registrarRotasRecuperacao({
   app,

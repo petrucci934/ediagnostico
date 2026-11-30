@@ -3,17 +3,14 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { Pool } = require('pg');
 const catalogo = require('../data/yoyo-catalogo.json');
+const { configuracaoBanco, raizMateriais } = require('../src/configHospedagem');
+const { baixarVideosYoyo } = require('./baixar-videos-yoyo');
 
-const db = new Pool({
-  host: process.env.DB_HOST,
-  port: Number(process.env.DB_PORT),
-  database: process.env.DB_NAME,
-  user: process.env.DB_USER,
-  password: process.env.DB_PASSWORD,
-});
+const db = new Pool(configuracaoBanco(process.env));
 
 async function cadastrar() {
-  const raiz = process.env.MEDIA_ROOT || path.resolve(__dirname, '../../frontend/public');
+  const raiz = raizMateriais(process.env);
+  if (process.argv.includes('--baixar')) await baixarVideosYoyo(raiz);
   const videos = await Promise.all(catalogo.videos.map(async ([modelo, titulo, arquivo]) => {
     const tamanho = (await fs.stat(path.join(raiz, 'videos', arquivo))).size;
     if (!tamanho) throw new Error(`Arquivo vazio: ${arquivo}`);

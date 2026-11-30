@@ -1,3 +1,5 @@
+const path = require("node:path");
+
 // DATABASE_URL é opcional: o desenvolvimento local continua usando DB_*.
 function configuracaoBanco(env) {
   const conexao = env.DATABASE_URL
@@ -20,4 +22,11 @@ function origensAdicionais(env) {
   return (env.CORS_ORIGINS || "").split(",").map((s) => s.trim()).filter(Boolean);
 }
 
-module.exports = { configuracaoBanco, origensAdicionais };
+function raizMateriais(env) {
+  if (env.MEDIA_ROOT) return env.MEDIA_ROOT;
+  return env.RENDER === "true"
+    ? path.resolve(__dirname, "../media")
+    : path.resolve(__dirname, "../../frontend/public");
+}
+
+module.exports = { configuracaoBanco, origensAdicionais, raizMateriais };
