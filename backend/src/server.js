@@ -846,12 +846,8 @@ app.get("/api/status", async (req, res) => {
 app.get("/api/detalhes/:codigo", async (req, res) => {
   let codigo = req.params.codigo.trim().toUpperCase();
 
-  if (/^E\d{1,2}$/.test(codigo)) {
-    codigo = "E" + codigo.substring(1).padStart(3, "0");
-  }
-
   try {
-    const resultado = await db.query(
+    const buscarCodigo = (valor) => db.query(
       `SELECT
                 fc.code,
                 fc.description,
@@ -875,8 +871,14 @@ app.get("/api/detalhes/:codigo", async (req, res) => {
                 ON ts.id = fcs.source_id
              WHERE UPPER(fc.code)  LIKE $1
              ORDER BY ts.id`,
-      [codigo],
+      [valor],
     );
+    let resultado = await buscarCodigo(codigo);
+    if (resultado.rows.length === 0 && /^E\d{1,2}$/.test(codigo)) {
+      const legado = "E" + codigo.substring(1).padStart(3, "0");
+      resultado = await buscarCodigo(legado);
+      if (resultado.rows.length) codigo = legado;
+    }
 
     if (resultado.rows.length === 0) {
       const prefixo = codigo.match(/^[A-Z]+/)?.[0] || "";

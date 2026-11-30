@@ -1,4 +1,7 @@
 [
+  { "modelo": "VIPER V-03", "marca": "YOYO EV", "procedimento": "Montagem", "arquivo": "v03-montagem.mp4" },
+  { "modelo": "VIPER V-03", "marca": "YOYO EV", "procedimento": "Desbloqueio", "arquivo": "v03-desbloqueio.mp4" },
+  { "modelo": "Walf V-06", "marca": "YOYO EV", "procedimento": "Desbloqueio", "arquivo": "v06-desbloqueio.mp4" },
   { "modelo": "AG11 Tank", "arquivo": "Aula_1_cb0b3efa_h264.mp4" },
   {
     "modelo": "Agmax",

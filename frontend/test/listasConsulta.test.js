@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  buscarRespostaCodigo,
   carregarListaConsulta,
   mensagemFalhaConsulta,
 } from "../src/listasConsulta.js";
@@ -59,4 +60,22 @@ test("mensagem de falha de rede e JSON evita jargão e preserva erro de negócio
     mensagemFalhaConsulta(new Error("Código não encontrado.")),
     "Código não encontrado.",
   );
+});
+
+test("consulta preserva E1 e tenta o formato legado somente após 404", async () => {
+  for (const [statusInicial, esperados, codigoEsperado] of [
+    [200, ["/api/E1"], "E1"],
+    [404, ["/api/E1", "/api/E001"], "E001"],
+    [500, ["/api/E1"], "E1"],
+  ]) {
+    const chamadas = [];
+    const { codigoConsultado } = await buscarRespostaCodigo("E1", (codigo) => `/api/${codigo}`, {
+      fetcher: async (url) => {
+        chamadas.push(url);
+        return { status: chamadas.length === 1 ? statusInicial : 200 };
+      },
+    });
+    assert.deepEqual(chamadas, esperados);
+    assert.equal(codigoConsultado, codigoEsperado);
+  }
 });

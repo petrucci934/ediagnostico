@@ -38,6 +38,7 @@ import TrilhaConhecimento, { CardTrilhaConhecimento } from "./TrilhaConhecimento
 import TabelaPrecosNeon from "./TabelaPrecosNeon";
 import { obterMenuPrincipal, itemMenuAtivo, agruparMenuPrincipal } from "./menuPrincipal";
 import videosBiblioteca from "./data/videos-biblioteca.json";
+import { MaterialModeloMoto, nomesModelosYoyo } from "./ModelosMoto";
 import "./App.css";
 import "./BibliotecaTecnica.css";
 import "./MelhoriasOficina.css";
@@ -46,7 +47,7 @@ import "./PolishGlobal.css";
 import "./BolderGlobal.css";
 import useListaConsulta from "./useListaConsulta.js";
 import EstadoListaConsulta from "./EstadoListaConsulta.jsx";
-import { mensagemFalhaConsulta } from "./listasConsulta.js";
+import { buscarRespostaCodigo, mensagemFalhaConsulta } from "./listasConsulta.js";
 
 const BibliotecaTextos = lazy(() => import("./BibliotecaTextos"));
 
@@ -192,7 +193,7 @@ function CartaoVideo({ video, onAssistir }) {
         aria-label={
           video.disponivel === false
             ? `Vídeo indisponível: ${video.modelo}`
-            : `Assistir vídeo: ${video.modelo}`
+            : `Assistir vídeo: ${video.modelo}${video.procedimento ? ` · ${video.procedimento}` : ""}`
         }
         onClick={() => onAssistir(video)}
       >
@@ -202,7 +203,7 @@ function CartaoVideo({ video, onAssistir }) {
         <span className="video-poster-legenda">
           {video.disponivel === false
             ? "Vídeo indisponível"
-            : "Desbloqueio de Veículos Elétricos"}
+            : video.procedimento || "Desbloqueio de Veículos Elétricos"}
         </span>
       </button>
       <div className="cartao-video-conteudo">
@@ -211,11 +212,11 @@ function CartaoVideo({ video, onAssistir }) {
         </span>
         <h3>{video.modelo}</h3>
         <p>
-          {video.modelo.includes("Aula")
+          {video.procedimento || (video.modelo.includes("Aula")
             ? "Etapa de procedimento técnico."
             : video.geral
               ? "Orientações gerais de manutenção e desbloqueio."
-              : "Procedimento de desbloqueio e orientações técnicas."}
+              : "Procedimento de desbloqueio e orientações técnicas.")}
         </p>
         <small>Data da revisão técnica: 2026</small>
       </div>
@@ -260,7 +261,7 @@ function VisualizadorVideo({ video, onFechar }) {
       <span className="video-categoria">
         {video.geral ? "Instruções gerais" : "Por modelo"}
       </span>
-      <h2 id="visualizador-video-titulo">{video.modelo}</h2>
+      <h2 id="visualizador-video-titulo">{video.modelo}{video.procedimento && ` · ${video.procedimento}`}</h2>
       {erroVideo ? (
         <div className="video-indisponivel" role="alert">
           <strong>Não foi possível reproduzir este vídeo.</strong>
@@ -275,7 +276,7 @@ function VisualizadorVideo({ video, onFechar }) {
           preload="metadata"
           src={usarOrigem ? video.origem : video.local}
           onError={() => {
-            if (!usarOrigem) setUsarOrigem(true);
+            if (!usarOrigem && video.origem) setUsarOrigem(true);
             else setErroVideo(true);
           }}
         />
@@ -298,7 +299,7 @@ function BibliotecaVideos() {
   const videos = videosBiblioteca.map((video) => ({
     ...video,
     geral: video.modelo.includes("(Geral)"),
-    marca: (() => {
+    marca: video.marca || (() => {
       if (video.modelo.includes("(Geral)")) return "Geral";
       if (/moto ?chefe/i.test(video.modelo)) return "Moto Chefe";
       if (/^foston/i.test(video.modelo)) return "Foston";
@@ -309,7 +310,9 @@ function BibliotecaVideos() {
       return "Outros modelos";
     })(),
     local: urlMaterial(`/videos/${video.arquivo}`),
-    origem: `https://pub-c4a1e03d410a4b8a86df09223cab2563.r2.dev/${video.arquivo}`,
+    origem: video.procedimento
+      ? import.meta.env.MODE === "android" ? null : `${import.meta.env.BASE_URL}videos/${video.arquivo}`
+      : `https://pub-c4a1e03d410a4b8a86df09223cab2563.r2.dev/${video.arquivo}`,
   }));
   const marcas = [...new Set(videos.map((video) => video.marca))].sort((a, b) =>
     a.localeCompare(b, "pt-BR"),
@@ -319,8 +322,15 @@ function BibliotecaVideos() {
     .replace(/[\u0300-\u036f]/g, "")
     .toLocaleLowerCase("pt-BR")
     .trim();
+  const modelosComFotos = marcaSelecionada === "YOYO EV" && termo
+    ? nomesModelosYoyo.filter((modelo) => modelo
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLocaleLowerCase("pt-BR")
+      .includes(termo))
+    : [];
   const filtrados = videos.filter((video) => {
-    const correspondeBusca = video.modelo
+    const correspondeBusca = `${video.modelo} ${video.procedimento || ""} ${video.marca}`
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "")
       .toLocaleLowerCase("pt-BR")
@@ -369,33 +379,33 @@ function BibliotecaVideos() {
   return (
     <section className="biblioteca-videos" aria-labelledby="titulo-videos">
       <div className="galeria-cabecalho">
-        <span className="etiqueta">VÍDEOS DE REFERÊNCIA</span>
+        <span className="etiqueta">MATERIAL DE REFERÊNCIA</span>
         <h2 id="titulo-videos">Biblioteca por modelo</h2>
-        <p>Busque um modelo ou navegue pelos procedimentos disponíveis.</p>
+        <p>Filtre por fabricante ou busque pelo nome do modelo.</p>
       </div>
       <div className="biblioteca-videos-filtros">
         <label>
-          <span>Buscar por modelo</span>
-          <input
-            type="search"
-            value={busca}
-            onChange={(evento) => setBusca(evento.target.value)}
-            placeholder="Ex.: Foston, Jet, Motochefe..."
-          />
-        </label>
-        <label>
-          <span>Marca</span>
+          <span>Fabricante do veículo</span>
           <select
             value={marcaSelecionada}
             onChange={(evento) => setMarcaSelecionada(evento.target.value)}
           >
-            <option value="todas">Todas as marcas</option>
+            <option value="todas">Todos os fabricantes</option>
             {marcas.map((marca) => (
               <option key={marca} value={marca}>
                 {marca}
               </option>
             ))}
           </select>
+        </label>
+        <label>
+          <span>Buscar por modelo</span>
+          <input
+            type="search"
+            value={busca}
+            onChange={(evento) => setBusca(evento.target.value)}
+            placeholder="Ex.: VIPER V-03, Foston, Jet..."
+          />
         </label>
         <label>
           <span>Tipo de material</span>
@@ -415,6 +425,9 @@ function BibliotecaVideos() {
             ` · ${filtrados.length - disponiveis} indisponível`}
         </p>
       </div>
+      {modelosComFotos.length === 1 && (
+        <MaterialModeloMoto nome={modelosComFotos[0]} />
+      )}
       {filtrados.length ? (
         <div className="biblioteca-videos-carrossel">
           <div className="biblioteca-videos-controles">
@@ -1145,11 +1158,7 @@ function App() {
 
     const codigoDigitado = (codigoInformado ?? codigo).trim().toUpperCase();
 
-    const codigoPesquisa = codigoDigitado.replace(
-      /^([A-Z]+)0*(\d+)$/,
-      (_, letras, numeros) => letras + numeros.padStart(3, "0"),
-    );
-    if (!codigoPesquisa) {
+    if (!codigoDigitado) {
       setErro("Digite um código de erro para consultar.");
       setResultado(null);
       setCarregando(false);
@@ -1174,18 +1183,22 @@ function App() {
       const modelo = modelos.find(
         (item) => String(item.id) === String(modeloId),
       );
-      const urlConsulta = fabricante
+      const urlConsulta = (codigoPesquisa) => fabricante
         ? `/api/fabricantes/${encodeURIComponent(fabricante.name)}/codigos/${encodeURIComponent(codigoPesquisa)}${
             modeloId ? `?modeloId=${encodeURIComponent(modeloId)}` : ""
           }`
         : `/api/detalhes/${encodeURIComponent(codigoPesquisa)}`;
-      const resposta = await fetch(urlConsulta);
+      const { resposta, codigoConsultado } = await buscarRespostaCodigo(
+        codigoDigitado,
+        urlConsulta,
+        { consultaAtiva: () => consultaId === consultaAtualRef.current },
+      );
 
       const dados = await resposta.json();
       if (consultaId !== consultaAtualRef.current) return;
       if (resposta.status === 404) {
-        const referencias = /^\d+$/.test(codigoPesquisa) && !modeloId
-          ? filtrarCatalogo({ busca: codigoPesquisa, fabricante: fabricante?.name || "" })
+        const referencias = /^\d+$/.test(codigoDigitado) && !modeloId
+          ? filtrarCatalogo({ busca: codigoDigitado, fabricante: fabricante?.name || "" })
           : [];
         if (referencias.length === 1) {
           const referencia = referencias[0];
@@ -1213,6 +1226,7 @@ function App() {
         );
       }
 
+      const codigoEncontrado = dados.codigo || codigoConsultado;
       setSugestoes([]);
       setResultado(dados);
       const fabricantesResultado = [...new Set((dados.resultados || []).map((item) => item.manufacturer).filter(Boolean))];
@@ -1220,7 +1234,7 @@ function App() {
       setContextoDiagnostico({ fabricante: fabricanteProcedimento, modelo: modelo?.model_name || "" });
 
       const itemHistorico = {
-        codigo: codigoPesquisa,
+        codigo: codigoEncontrado,
         fabricante: fabricanteProcedimento || "Todos os fabricantes",
         modelo: modelo?.model_name || "",
         fabricanteId: fabricante?.id || fabricantes.find((item) => item.name === fabricanteProcedimento)?.id || "",
@@ -1234,7 +1248,7 @@ function App() {
         try {
           const parametros = new URLSearchParams({ fabricante: fabricanteProcedimento });
           if (modeloId) parametros.set("modeloId", modeloId);
-          const respostaProcedimentos = await fetch(`/api/procedimentos/${encodeURIComponent(codigoPesquisa)}?${parametros}`);
+          const respostaProcedimentos = await fetch(`/api/procedimentos/${encodeURIComponent(codigoEncontrado)}?${parametros}`);
           if (!respostaProcedimentos.ok) throw new Error("Procedimentos indisponíveis");
           const dadosProcedimentos = await respostaProcedimentos.json();
           if (consultaId !== consultaAtualRef.current) return;

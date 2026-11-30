@@ -1,0 +1,57 @@
+{
+  "modelos": [
+    ["Flip V-01 · 1ª geração", "Patinete elétrico"],
+    ["Flip V-01 · 2ª geração", "Patinete elétrico"],
+    ["VIPER V-03", "Scooter elétrica"],
+    ["Walf V-06", "Scooter elétrica"],
+    ["Lince V-10", "Scooter elétrica"]
+  ],
+  "videos": [
+    ["VIPER V-03", "Montagem", "v03-montagem.mp4"],
+    ["VIPER V-03", "Desbloqueio", "v03-desbloqueio.mp4"],
+    ["Walf V-06", "Desbloqueio", "v06-desbloqueio.mp4"]
+  ],
+  "falhas": [
+    {
+      "modelo": "Flip V-01 · 1ª geração",
+      "titulo": "YOYO EV · Flip V-01 · Códigos de falha da 1ª geração",
+      "url": null,
+      "codigos": [
+        ["E1", "Falha no sensor Hall do motor."],
+        ["E2", "Falha no acelerador."],
+        ["E3", "Falha no freio."],
+        ["E4", "Proteção por subtensão (tensão da bateria muito baixa)."],
+        ["E5", "Proteção por sobretensão (tensão da bateria muito alta)."],
+        ["E6", "Curto-circuito nas fases do motor."],
+        ["E8", "Falha de comunicação."]
+      ]
+    },
+    {
+      "modelo": "Flip V-01 · 2ª geração",
+      "titulo": "YOYO EV · Flip V-01 · Códigos de falha e soluções da 2ª geração",
+      "url": "/images/motos/v01-segunda-geracao-codigos.webp",
+      "codigos": [
+        ["4", "Curto-circuito", "Verifique se há curto-circuito na fiação ou na instalação."],
+        ["10", "Falha de comunicação do painel", "Verifique o circuito entre o painel e o controlador."],
+        ["11", "Anomalia no sensor de corrente do motor A", "Verifique o cabo da fase A (amarelo) do controlador ou do motor."],
+        ["12", "Anomalia no sensor de corrente do motor B", "Verifique o cabo da fase B (verde ou marrom) do controlador ou do motor."],
+        ["13", "Anomalia no sensor de corrente do motor C", "Verifique o cabo da fase C (azul) do controlador ou do motor."],
+        ["14", "Anomalia no sensor Hall do acelerador", "Verifique se o acelerador retorna à posição zero e se o cabo e o acelerador estão normais."],
+        ["15", "Anomalia no sensor Hall do freio", "Verifique se a alavanca de freio retorna à posição zero e se o cabo e a alavanca estão normais."],
+        ["16", "Anomalia 1 no sensor Hall do motor", "Verifique se o cabo Hall amarelo do motor está normal."],
+        ["17", "Anomalia 2 no sensor Hall do motor", "Verifique se os cabos Hall verde e marrom do motor estão normais."],
+        ["18", "Anomalia 3 no sensor Hall do motor", "Verifique se o cabo Hall azul do motor está normal."],
+        ["21", "Anomalia de comunicação do BMS", "Falha de comunicação do BMS. Ignore em baterias sem comunicação."],
+        ["22", "Erro de senha do BMS", "Erro de senha do BMS. Ignore em baterias sem comunicação."],
+        ["23", "Anomalia no número do BMS", "Anomalia no número do BMS. Ignore em baterias sem comunicação."],
+        ["28", "Falha no MOSFET da ponte superior", "Se o erro permanecer após reiniciar, substitua o controlador."],
+        ["29", "Falha no MOSFET da ponte inferior", "Se o erro permanecer após reiniciar, substitua o controlador."],
+        ["33", "Temperatura anormal da bateria", "A temperatura da bateria está muito alta. Verifique-a e aguarde antes de ligar novamente."],
+        ["50", "Tensão elevada no barramento", "A tensão da linha principal está muito alta."],
+        ["53", "Sobrecarga do sistema", "A carga do sistema excedeu o limite."],
+        ["54", "Curto-circuito na linha da fase do MOSFET", "Verifique se há curto-circuito na fiação da linha de fase."],
+        ["55", "Alerta de alta temperatura do controlador", "A temperatura do controlador está muito alta. Aguarde o veículo esfriar antes de reiniciá-lo."]
+      ]
+    }
+  ]
+}

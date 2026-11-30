@@ -15,3 +15,22 @@ export function mensagemFalhaConsulta(erro) {
     ? "Não foi possível concluir a consulta. Confira sua conexão e tente novamente."
     : erro?.message || "Não foi possível concluir a consulta. Tente novamente.";
 }
+
+export async function buscarRespostaCodigo(
+  codigo,
+  urlParaCodigo,
+  { fetcher = globalThis.fetch, consultaAtiva = () => true } = {},
+) {
+  const resposta = await fetcher(urlParaCodigo(codigo));
+  const formatoLegado = codigo.replace(
+    /^([A-Z]+)0*(\d+)$/,
+    (_, letras, numeros) => letras + numeros.padStart(3, "0"),
+  );
+  if (resposta.status === 404 && formatoLegado !== codigo && consultaAtiva()) {
+    const alternativa = await fetcher(urlParaCodigo(formatoLegado));
+    if (alternativa.status !== 404) {
+      return { resposta: alternativa, codigoConsultado: formatoLegado };
+    }
+  }
+  return { resposta, codigoConsultado: codigo };
+}
