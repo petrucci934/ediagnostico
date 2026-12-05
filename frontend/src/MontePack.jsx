@@ -50,7 +50,7 @@ function FacePack({
   const inferior = face === "inferior";
   const x = (g) => 205 + g * 118;
   const y = (c) => 92 + (inferior ? paralelo - 1 - c : c) * 120;
-  const meio = 92 + (paralelo - 1) * 60;
+  const linhaCentral = y(Math.floor((paralelo - 1) / 2));
   const altura = Math.max(190 + (paralelo - 1) * 120, 180 + serie * 27);
   const largura = Math.max(serie * 118 + 170, 380);
   const chapas = conexoesPack(serie, paralelo, face);
@@ -206,6 +206,12 @@ function FacePack({
             chapas.map((chapa) => {
               const ponte = chapa.tipo === "serie";
               const g = chapa.grupo;
+              const caminhoPontes = ponte
+                ? chapa.terminais
+                    .filter((terminal) => terminal.grupo === g)
+                    .map(({ celula }) => `M ${x(g)} ${y(celula)} H ${x(g + 1)}`)
+                    .join(" ")
+                : null;
               const ativo = selecionada?.id === chapa.id;
               const nome = ponte
                 ? `Série: G${g + 1} positivo → G${g + 2} negativo`
@@ -231,7 +237,7 @@ function FacePack({
                     className="mp-metal-borda"
                     d={
                       ponte
-                        ? `M ${x(g)} ${meio} H ${x(g + 1)}`
+                        ? caminhoPontes
                         : `M ${x(g)} ${Math.min(y(0), y(paralelo - 1))} V ${Math.max(y(0), y(paralelo - 1))}`
                     }
                     stroke="#657280"
@@ -243,7 +249,7 @@ function FacePack({
                     className="mp-metal"
                     d={
                       ponte
-                        ? `M ${x(g)} ${meio} H ${x(g + 1)}`
+                        ? caminhoPontes
                         : `M ${x(g)} ${Math.min(y(0), y(paralelo - 1)) - 1} V ${Math.max(y(0), y(paralelo - 1)) + 1}`
                     }
                     stroke={`url(#${metal})`}
@@ -251,13 +257,15 @@ function FacePack({
                     strokeLinecap="round"
                     fill="none"
                   />
-                  <rect
-                    x={ponte ? x(g) + 24 : x(g) - 22}
-                    y={ponte ? meio - 22 : Math.min(y(0), y(paralelo - 1)) - 22}
-                    width={ponte ? 70 : 44}
-                    height={ponte ? 44 : Math.abs(y(0) - y(paralelo - 1)) + 44}
-                    fill="transparent"
-                  />
+                  {!ponte && (
+                    <rect
+                      x={x(g) - 22}
+                      y={Math.min(y(0), y(paralelo - 1)) - 22}
+                      width={44}
+                      height={Math.abs(y(0) - y(paralelo - 1)) + 44}
+                      fill="transparent"
+                    />
+                  )}
                 </g>
               );
             })}
@@ -297,7 +305,7 @@ function FacePack({
             )}
           {pontosBmsPack(serie, face).map((ponto) => {
             const px = x(ponto.grupo) + (ponto.ponte ? 59 : 0);
-            const py = ponto.ponte ? meio : Math.max(y(0), y(paralelo - 1)) + 4;
+            const py = ponto.ponte ? linhaCentral : Math.max(y(0), y(paralelo - 1)) + 4;
             const ty = ponto.ponte ? py - 25 : altura - 32;
             const nome = ponto.numero === 0 ? "B− (B0)" : `B${ponto.numero}`;
             return (
@@ -573,7 +581,7 @@ export default function MontePack() {
               </strong>
               <p>
                 {selecionada.tipo === "serie"
-                  ? `Esta ponte une o positivo de G${selecionada.grupo + 1} ao negativo de G${selecionada.grupo + 2}. É o ponto B${selecionada.grupo + 1} de leitura da BMS. As tensões dos grupos se somam.`
+                  ? `A ligação une o positivo de G${selecionada.grupo + 1} ao negativo de G${selecionada.grupo + 2}, com uma ponte por fileira. Todas pertencem ao ponto B${selecionada.grupo + 1} da BMS. As tensões dos grupos se somam.`
                   : Number(dados.paralelo) === 1
                     ? "Com P = 1, esta chapa é o terminal de uma célula; não há soma de capacidades."
                     : `Une ${dados.paralelo} polos iguais de G${selecionada.grupo + 1}. A chapa na outra face une os polos opostos desse mesmo grupo. Juntas formam o paralelo, somando Ah e mantendo a tensão de uma célula.`}

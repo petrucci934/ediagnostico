@@ -54,9 +54,13 @@ test("todas as configurações: duas faces formam exatamente S+1 nós, sem curto
           for (const t of resto) unir(key(primeiro), key(t));
           if (chapa.tipo === "serie") {
             pontes++;
-            assert.equal(primeiro.polo, "+");
-            assert.equal(resto[0].polo, "−");
-            assert.equal(resto[0].grupo, primeiro.grupo + 1);
+            assert.equal(chapa.terminais.length, p * 2);
+            for (let c = 0; c < p; c++) {
+              assert.deepEqual(chapa.terminais.slice(c * 2, c * 2 + 2), [
+                { grupo: chapa.grupo, celula: c, polo: "+" },
+                { grupo: chapa.grupo + 1, celula: c, polo: "−" },
+              ]);
+            }
           } else
             assert.ok(
               chapa.terminais.every(

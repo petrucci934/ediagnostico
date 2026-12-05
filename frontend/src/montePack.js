@@ -53,10 +53,10 @@ export function conexoesPack(serie, paralelo, face) {
         id: `${face}-serie-${g}`,
         tipo: "serie",
         grupo: g,
-        terminais: [
-          { grupo: g, celula: 0, polo: "+" },
-          { grupo: g + 1, celula: 0, polo: "−" },
-        ],
+        terminais: Array.from({ length: paralelo }, (_, celula) => [
+          { grupo: g, celula, polo: "+" },
+          { grupo: g + 1, celula, polo: "−" },
+        ]).flat(),
       });
     }
   }
