@@ -234,7 +234,7 @@ function CardsFerramentas({ onAbrir }) {
     {
       id: "pack",
       titulo: "Monte seu pack",
-      descricao: "Entenda série, paralelo e conexões de níquel.",
+      descricao: "Entenda série, paralelo, conexões de níquel e a função da BMS.",
       acao: "Explorar pack",
       imagem: "/images/trilha/pack-celulas-v2.webp",
     },

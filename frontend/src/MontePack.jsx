@@ -589,6 +589,27 @@ export default function MontePack() {
             </div>
           )}
           <details className="mp-detalhes">
+            <summary>Como a BMS protege o pack</summary>
+            <p>
+              A BMS (sistema de gerenciamento da bateria) monitora a tensão
+              de cada grupo em série. A diferença de tensão entre dois pontos
+              consecutivos corresponde à tensão de um grupo. Em um pack de
+              {" "}{dados.serie}S, são {dados.serie} grupos monitorados.
+            </p>
+            <p>
+              Conforme o modelo, a BMS pode interromper a carga ou a descarga
+              por sobretensão, subtensão, sobrecorrente, curto-circuito ou
+              temperatura fora da faixa. Quando disponível, o balanceamento
+              reduz diferenças de tensão entre os grupos.
+            </p>
+            <p>
+              Para avaliar a compatibilidade, confirme o número de grupos em
+              série, a química das células, os limites de tensão e corrente de
+              carga e descarga e os sensores exigidos. Consulte a documentação
+              do pack e da BMS para conferir a pinagem e os limites do modelo.
+            </p>
+          </details>
+          <details className="mp-detalhes">
             <summary>Pontos da BMS e cálculos</summary>
             <p>
               B− (B0) = negativo geral. B1 = positivo de G1; B2 = positivo de

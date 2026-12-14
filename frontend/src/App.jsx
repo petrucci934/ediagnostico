@@ -2744,7 +2744,7 @@ function App() {
           />
         )}
         <footer className="rodape">
-          {/* Mantenha aqui o conteúdo atual do seu rodapé */}
+          <p>App criado por <strong>Petrucci Lucena de Carvalho</strong></p>
         </footer>
       </main>
 
