@@ -1,3 +1,4 @@
+const {senhaValida} = require("./src/segurancaContas");
 const readline = require("readline");
 const bcrypt = require("bcryptjs");
 const { Pool } = require("pg");
@@ -54,7 +55,7 @@ async function main() {
 
     const senha = await lerSenhaOculta();
 
-    if (senha.length < 12) {
+    if (!senhaValida(senha)) {
       console.log("Senha muito curta. Nenhuma alteração feita.");
       return;
     }

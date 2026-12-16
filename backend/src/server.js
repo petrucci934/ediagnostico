@@ -55,6 +55,7 @@ app.use((req, res, next) => {
 app.use(express.json());
 
 const { registrarOficinas, acesso, negarAcesso } = require("./oficinas");
+const {senhaValida, verificarLogin} = require("./segurancaContas");
 const jwt = require("jsonwebtoken");
 const bcrypt = require("bcryptjs");
 const registrarRotasRecuperacao = require("./passwordResetRoutes");
@@ -83,7 +84,7 @@ async function autenticarToken(req, res, next) {
   let payload;
 
   try {
-    payload = jwt.verify(token, process.env.JWT_SECRET);
+    payload = jwt.verify(token, process.env.JWT_SECRET, {algorithms:["HS256"]});
   } catch (erro) {
     return res.status(401).json({
       erro: "Token inválido ou expirado.",
@@ -93,7 +94,11 @@ async function autenticarToken(req, res, next) {
   try {
     if (payload.uso && (payload.uso !== "material" || !arquivo)) return res.sendStatus(401);
     const usuario = await acesso(db, payload.sub);
+    if (!usuario || usuario.versao_sessao !== payload.versao) {
+      return res.status(401).json({erro:"Sessão encerrada. Entre novamente."});
+    }
     if (negarAcesso(usuario,res)) return;
+    req.expiracao = payload.exp;
     req.usuario = {...usuario,sub:payload.sub};
 
     const rotaTrocaCredenciais =
@@ -178,7 +183,7 @@ app.post("/api/auth/login", async (req, res) => {
   const usuarioNormalizado = normalizarUsuario(loginInformado);
   const { senha } = req.body || {};
 
-  if (!login || typeof senha !== "string" || !senha) {
+  if (!login || login.length > 254 || typeof senha !== "string" || !senha) {
     return res.status(400).json({
       erro: "Informe o usuário ou e-mail e a senha.",
     });
@@ -186,7 +191,7 @@ app.post("/api/auth/login", async (req, res) => {
 
   try {
     const resultado = await db.query(
-      `SELECT id, nome, email, usuario, senha_hash, perfil,
+      `SELECT id, nome, email, usuario, senha_hash, perfil, versao_sessao,
               deve_trocar_credenciais
        FROM usuarios
        WHERE (LOWER(email) = $1 OR LOWER(usuario) = LOWER($2)) AND ativo = TRUE
@@ -197,7 +202,11 @@ app.post("/api/auth/login", async (req, res) => {
 
     const usuario = resultado.rows[0];
 
-    if (!usuario || !(await bcrypt.compare(senha, usuario.senha_hash))) {
+    const situacao = await verificarLogin(db, usuario, senha);
+    if (situacao === "aguardar") {
+      return res.status(429).json({erro:"Limite de tentativas atingido. Aguarde até 5 minutos para tentar novamente."});
+    }
+    if (situacao !== "ok") {
       return res.status(401).json({
         erro: "E-mail ou senha inválidos.",
       });
@@ -205,14 +214,18 @@ app.post("/api/auth/login", async (req, res) => {
 
     const conta = await acesso(db,usuario.id);
     if (negarAcesso(conta,res)) return;
+    if (conta.versao_sessao !== usuario.versao_sessao) {
+      return res.status(401).json({erro:"Credenciais alteradas. Entre novamente."});
+    }
     const token = jwt.sign(
       {
+        versao: usuario.versao_sessao,
         perfil: usuario.perfil,
       },
       process.env.JWT_SECRET,
       {
         subject: String(usuario.id),
-        expiresIn: "8h",
+        expiresIn: conta.superAdmin ? "1h" : "8h",
       },
     );
 
@@ -242,9 +255,9 @@ app.put("/api/auth/credenciais", autenticarToken, async (req, res) => {
   const usuarioNovo =
     typeof req.body?.usuario === "string" ? req.body.usuario.trim() : "";
   const senhaNova = typeof req.body?.senha === "string" ? req.body.senha : "";
-  if (!/^[a-zA-Z0-9._-]{3,80}$/.test(usuarioNovo) || senhaNova.length < 12) {
+  if (!/^[a-zA-Z0-9._-]{3,80}$/.test(usuarioNovo) || !senhaValida(senhaNova)) {
     return res.status(400).json({
-      erro: "Escolha um usuário de 3 a 80 caracteres (letras, números, ponto, hífen ou sublinhado) e uma senha com pelo menos 12 caracteres.",
+      erro: "Escolha um usuário de 3 a 80 caracteres (letras, números, ponto, hífen ou sublinhado) e uma senha com pelo menos 12 caracteres e até 72 bytes.",
     });
   }
   if (
@@ -316,15 +329,15 @@ app.post(
     const senha = typeof req.body?.senha === "string" ? req.body.senha : "";
     const usuario = req.body?.usuario?.trim?.() || primeiroNomeUsuario(nome);
     if (!/^[a-zA-Z0-9._-]{1,80}$/.test(usuario)) return res.status(400).json({erro:"Usuário inválido."});
-    if (!nome || !email || senha.length < 8) {
+    if (!nome || !email || !senhaValida(senha)) {
       return res
         .status(400)
         .json({
-          erro: "Informe nome, e-mail e senha com pelo menos 8 caracteres.",
+          erro: "Informe nome, e-mail e senha com pelo menos 12 caracteres e até 72 bytes.",
         });
     }
     try {
-      const senhaHash = await bcrypt.hash(senha, 10);
+      const senhaHash = await bcrypt.hash(senha, 12);
       const resultado = await db.query(
         `INSERT INTO usuarios (nome, email, senha_hash, perfil, usuario, oficina_id)
        VALUES ($1, $2, $3, 'mecanico', $4, $5)
@@ -359,12 +372,12 @@ app.put(
       !nome ||
       !email ||
       typeof ativo !== "boolean" ||
-      (senha && senha.length < 8)
+      (senha && !senhaValida(senha))
     ) {
       return res
         .status(400)
         .json({
-          erro: "Confira nome, e-mail, situação e senha (mínimo de 8 caracteres).",
+          erro: "Confira nome, e-mail, situação e senha (mínimo de 12 caracteres e máximo de 72 bytes).",
         });
     }
     try {
@@ -372,7 +385,7 @@ app.put(
       let sql = `UPDATE usuarios SET nome = $1, email = $2, ativo = $3
                WHERE id = $4 AND oficina_id=$5 AND perfil = 'mecanico'`;
       if (senha) {
-        valores.push(await bcrypt.hash(senha, 10));
+        valores.push(await bcrypt.hash(senha, 12));
         sql = `UPDATE usuarios SET nome = $1, email = $2, ativo = $3, senha_hash = $6
              WHERE id = $4 AND oficina_id=$5 AND perfil = 'mecanico'`;
       }

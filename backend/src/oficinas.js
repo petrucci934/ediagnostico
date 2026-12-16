@@ -1,3 +1,4 @@
+const {senhaValida} = require("./segurancaContas");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 
@@ -15,9 +16,7 @@ function validarConta(conta) {
     /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(texto(email)) &&
     email.length <= 254 &&
     /^[a-zA-Z0-9._-]{3,80}$/.test(texto(usuario)) &&
-    typeof senha === "string" &&
-    senha.length >= 12 &&
-    Buffer.byteLength(senha) <= 72
+    senhaValida(senha)
   );
 }
 
@@ -25,7 +24,7 @@ async function acesso(db, id) {
   const {
     rows: [u],
   } = await db.query(
-    `SELECT u.id,u.nome,u.usuario,u.email,u.perfil,u.ativo,u.deve_trocar_credenciais,
+    `SELECT u.versao_sessao,u.id,u.nome,u.usuario,u.email,u.perfil,u.ativo,u.deve_trocar_credenciais,
       o.id oficina_id,o.nome oficina,o.cnpj,o.telefone,o.endereco,o.plano,o.vence_em,o.bloqueada,
       EXTRACT(epoch FROM o.vence_em-now())::float8 restante
      FROM usuarios u JOIN oficinas o ON o.id=u.oficina_id WHERE u.id=$1`,
@@ -145,9 +144,9 @@ function registrarOficinas(app, db, autenticar) {
       usuario.logo = rows[0]?.logo;
     }
     // O player e os links PDF não permitem enviar o cabeçalho Authorization.
-    const material = jwt.sign({ uso: "material" }, process.env.JWT_SECRET, {
+    const material = jwt.sign({ uso: "material", versao: usuario.versao_sessao }, process.env.JWT_SECRET, {
       subject: String(usuario.id),
-      expiresIn: Math.min(28800, Math.ceil(usuario.restante ?? 28800)),
+      expiresIn: Math.max(1, Math.min(req.expiracao - Math.floor(Date.now()/1000), Math.ceil(usuario.restante ?? 28800))),
     });
     res
       .set("Cache-Control", "no-store")

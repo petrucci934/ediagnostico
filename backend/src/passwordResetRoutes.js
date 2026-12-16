@@ -1,3 +1,4 @@
+const {senhaValida} = require("./segurancaContas");
 const crypto = require("crypto");
 const nodemailer = require("nodemailer");
 
@@ -25,9 +26,9 @@ module.exports = function registrarRotasRecuperacao({
 
         await db.query(
           `INSERT INTO password_reset_tokens
-             (usuario_id, token_hash, expira_em)
-           VALUES ($1, $2, $3)`,
-          [usuario.id, tokenHash, expiraEm],
+             (usuario_id, token_hash, expira_em, versao_sessao)
+           VALUES ($1, $2, $3, $4)`,
+          [usuario.id, tokenHash, expiraEm, usuario.versao_sessao],
         );
 
         const baseUrl = process.env.FRONTEND_URL.replace(/\/+$/, "");
@@ -70,7 +71,7 @@ module.exports = function registrarRotasRecuperacao({
     tentativas.set(email, agora);
     tentativas.set(req.ip, agora);
     try {
-      const resultado = await db.query("SELECT id, nome, email FROM usuarios WHERE LOWER(email) = $1 AND perfil = 'admin' AND ativo = TRUE", [email]);
+      const resultado = await db.query("SELECT id, nome, email, versao_sessao FROM usuarios WHERE LOWER(email) = $1 AND perfil = 'admin' AND ativo = TRUE", [email]);
       if (resultado.rowCount) await enviarLink(resultado.rows[0]);
       return res.json({ mensagem: 'Se o e-mail corresponder a um administrador ativo, você receberá um link para redefinir sua senha.' });
     } catch (erro) {
@@ -105,7 +106,7 @@ module.exports = function registrarRotasRecuperacao({
 
       try {
         const consulta = await db.query(
-          `SELECT id, nome, email
+          `SELECT id, nome, email, versao_sessao
            FROM usuarios
            WHERE id = $1 AND oficina_id=$2`,
           [id, req.usuario.oficina_id],
@@ -139,9 +140,9 @@ module.exports = function registrarRotasRecuperacao({
       return res.status(400).json({ erro: "Link inválido ou expirado." });
     }
 
-    if (senha.length < 12) {
+    if (!senhaValida(senha)) {
       return res.status(400).json({
-        erro: "A nova senha deve ter pelo menos 12 caracteres.",
+        erro: "A nova senha deve ter pelo menos 12 caracteres e até 72 bytes.",
       });
     }
 
@@ -157,10 +158,11 @@ module.exports = function registrarRotasRecuperacao({
          FROM password_reset_tokens t
          JOIN usuarios u ON u.id = t.usuario_id
          WHERE t.token_hash = $1
+           AND t.versao_sessao = u.versao_sessao
            AND t.utilizado_em IS NULL
            AND t.expira_em > CURRENT_TIMESTAMP
            AND u.ativo = TRUE
-         FOR UPDATE OF t`,
+         FOR UPDATE OF u, t`,
         [tokenHash],
       );
 

@@ -64,7 +64,7 @@ psql -d ediagnostico -f backend/migrations/20261027_criar_clientes.sql
 psql -d ediagnostico -f backend/migrations/20261027_email_usuarios_case_insensitive.sql
 ```
 
-Para criar a conta inicial solicitada, com o banco configurado no `backend/.env`, execute `npm run criar-admin-padrao` dentro da pasta `backend/`. O primeiro acesso usa usuário `Admin` e senha `admin`; o sistema exige que ambos sejam trocados antes de abrir a área administrativa. Para criar outras contas de administrador com senha forte, use `npm run criar-admin`.
+Para criar a conta inicial solicitada, com o banco configurado no `backend/.env`, execute `npm run criar-admin-padrao` dentro da pasta `backend/`. O primeiro acesso usa o usuário `Admin` e uma senha aleatória exibida uma única vez no terminal privado. Troque ambos antes de abrir a área administrativa. Para criar outras contas de administrador com senha forte, use `npm run criar-admin`.
 
 ## Comandos úteis
 
@@ -174,3 +174,9 @@ Abra **Cadastrar minha oficina**. Informe o nome e, se quiser, CNPJ, telefone, e
 No perfil do proprietário, abra **Licenças**. Confira o Pix externamente antes de escolher **Renovar por 1 mês**. Cada confirmação acrescenta um mês ao vencimento ou à data atual se já expirou. A renovação também remove a suspensão. **Acrescentar 1 dia** preserva a suspensão. Remover uma suspensão não renova um prazo vencido.
 
 O servidor exige conexão e valida o prazo em cada consulta protegida. A avaliação vale por cadastro. Não há validação de titularidade de e-mail ou CNPJ, nem identificação de dispositivo para impedir outro cadastro com dados diferentes. Antes de abrir o cadastro ao público, configure limites de requisições no serviço de hospedagem e defina como validar a identidade das oficinas.
+
+### Segurança das contas e sessões
+
+Em bases existentes com oficinas, aplique `backend/migrations/20261216_seguranca_contas.sql` uma única vez antes de atualizar a API. O esquema para instalações novas já inclui essa alteração. Sessões e links de redefinição emitidos antes da atualização deixam de valer. As senhas existentes permanecem válidas.
+
+Cada conta tem cinco tentativas em uma janela de cinco minutos a partir da primeira tentativa. O login bem-sucedido zera o contador. O limite é compartilhado entre usuário e e-mail. Sessões do proprietário duram uma hora e as demais duram oito horas. Mudanças na senha, login, e-mail, perfil, oficina ou situação da conta invalidam as sessões e links de recuperação anteriores. Senhas novas devem ter pelo menos 12 caracteres e no máximo 72 bytes em UTF-8.

@@ -1,3 +1,4 @@
+const {senhaValida} = require("../src/segurancaContas");
 
 require("dotenv").config();
 
@@ -69,9 +70,9 @@ async function main() {
       stdin.on("data", receber);
     });
 
-    if (!nome || !email.includes("@") || senha.length < 12) {
+    if (!nome || !email.includes("@") || !senhaValida(senha)) {
       throw new Error(
-        "Informe nome, e-mail válido e senha com pelo menos 12 caracteres."
+        "Informe nome, e-mail válido e senha com pelo menos 12 caracteres e até 72 bytes."
       );
     }
 

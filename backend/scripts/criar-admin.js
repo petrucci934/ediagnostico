@@ -1,3 +1,4 @@
+const {senhaValida} = require("../src/segurancaContas");
 require("dotenv").config();
 
 const readline = require("node:readline/promises");
@@ -62,8 +63,8 @@ async function main() {
       stdin.on("data", receber);
     });
 
-    if (!nome || !email.includes("@") || senha.length < 12) {
-      throw new Error("Informe nome, e-mail válido e senha com pelo menos 12 caracteres.");
+    if (!nome || !email.includes("@") || !senhaValida(senha)) {
+      throw new Error("Informe nome, e-mail válido e senha com pelo menos 12 caracteres e até 72 bytes.");
     }
 
     const senhaHash = await bcrypt.hash(senha, 12);

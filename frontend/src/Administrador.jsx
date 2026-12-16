@@ -289,7 +289,7 @@ function Administrador({ token }) {
               <CampoSenha
                 id="senha-mecanico"
                 required={!mecanicoEditando}
-                minLength={8}
+                minLength={12}
                 autoComplete="new-password"
                 value={formMecanico.senha}
                 onChange={(e) =>
@@ -298,7 +298,7 @@ function Administrador({ token }) {
                 placeholder={
                   mecanicoEditando
                     ? "Deixe vazio para manter a senha"
-                    : "Mínimo de 8 caracteres"
+                    : "Mínimo de 12 caracteres"
                 }
               />
             </div>

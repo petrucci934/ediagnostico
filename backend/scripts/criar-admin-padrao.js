@@ -33,7 +33,9 @@ async function main() {
       return;
     }
 
-    const senhaHash = await bcrypt.hash("admin", 12);
+    if (!process.stdout.isTTY) throw new Error("Execute em um terminal privado para receber a senha temporária.");
+    const senha = require("node:crypto").randomBytes(18).toString("base64url");
+    const senhaHash = await bcrypt.hash(senha, 12);
     const criado = await db.query(
       `INSERT INTO usuarios
          (oficina_id, nome, email, usuario, senha_hash, perfil, deve_trocar_credenciais)
@@ -42,7 +44,7 @@ async function main() {
       [senhaHash],
     );
     console.log(`Conta inicial criada (ID ${criado.rows[0].id}).`);
-    console.log("Acesso temporário: usuário Admin / senha admin.");
+    console.log("Usuário Admin. Senha temporária gerada para este acesso:", senha);
     console.log("A troca obrigatória de usuário e senha será solicitada no primeiro acesso.");
   } finally {
     await db.end();
