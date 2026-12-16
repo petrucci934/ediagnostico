@@ -1,7 +1,7 @@
 const path = require('node:path');
 const fs = require('node:fs/promises');
 
-// Estes materiais já eram públicos em /videos e /images; a API mantém esse acesso.
+// Materiais da oficina.
 function registrarArquivosBiblioteca({ app, db, raiz = path.resolve(__dirname, '../../frontend/public') }) {
   app.get('/api/biblioteca/arquivos/conteudo', async (req, res) => {
     const caminho = req.query.caminho;
@@ -17,7 +17,8 @@ function registrarArquivosBiblioteca({ app, db, raiz = path.resolve(__dirname, '
       const arquivo = await fs.realpath(path.resolve(base, `.${caminho}`));
       if (!arquivo.startsWith(base + path.sep)) return res.status(403).json({ erro: 'Arquivo não permitido.' });
       // sendFile suporta Range/206, permitindo avançar o vídeo sem baixar tudo.
-      res.sendFile(arquivo, { acceptRanges: true, maxAge: '1h' }, (erro) => {
+      res.setHeader("Cache-Control", "private, no-store");
+      res.sendFile(arquivo, { acceptRanges: true, cacheControl: false }, (erro) => {
         if (erro && !res.headersSent) res.status(erro.statusCode || 500).end();
       });
     } catch (erro) {

@@ -37,8 +37,8 @@ async function importar() {
     for (const item of itens) {
       const resultado = await conexao.query(
         `INSERT INTO catalogo_oficina
-          (id_origem, nome, tipo, categoria, preco)
-         VALUES ($1, $2, $3, $4, $5)
+          (oficina_id, id_origem, nome, tipo, categoria, preco)
+         VALUES ((SELECT id FROM oficinas WHERE plano='original'), $1, $2, $3, $4, $5)
          ON CONFLICT (id_origem) DO NOTHING`,
         [item.id, item.nome, item.tipo, item.categoria || null, item.preco]
       );

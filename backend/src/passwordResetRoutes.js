@@ -107,8 +107,8 @@ module.exports = function registrarRotasRecuperacao({
         const consulta = await db.query(
           `SELECT id, nome, email
            FROM usuarios
-           WHERE id = $1`,
-          [id],
+           WHERE id = $1 AND oficina_id=$2`,
+          [id, req.usuario.oficina_id],
         );
 
         if (!consulta.rowCount) {

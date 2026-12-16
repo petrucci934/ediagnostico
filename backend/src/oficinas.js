@@ -1,0 +1,188 @@
+const bcrypt = require("bcryptjs");
+const jwt = require("jsonwebtoken");
+
+const texto = (s) => (typeof s === "string" ? s.trim() : "");
+const suporte = () =>
+  /^\d{12,13}$/.test(process.env.WHATSAPP_LICENCAS || "")
+    ? "https://wa.me/" + process.env.WHATSAPP_LICENCAS
+    : null;
+
+function validarConta(conta) {
+  const { nome, email, usuario, senha } = conta || {};
+  return (
+    texto(nome) &&
+    nome.length <= 160 &&
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(texto(email)) &&
+    email.length <= 254 &&
+    /^[a-zA-Z0-9._-]{3,80}$/.test(texto(usuario)) &&
+    typeof senha === "string" &&
+    senha.length >= 12 &&
+    Buffer.byteLength(senha) <= 72
+  );
+}
+
+async function acesso(db, id) {
+  const {
+    rows: [u],
+  } = await db.query(
+    `SELECT u.id,u.nome,u.usuario,u.email,u.perfil,u.ativo,u.deve_trocar_credenciais,
+      o.id oficina_id,o.nome oficina,o.cnpj,o.telefone,o.endereco,o.plano,o.vence_em,o.bloqueada,
+      EXTRACT(epoch FROM o.vence_em-now())::float8 restante
+     FROM usuarios u JOIN oficinas o ON o.id=u.oficina_id WHERE u.id=$1`,
+    [id],
+  );
+  if (!u?.ativo) return null;
+  u.superAdmin =
+    u.plano === "original" &&
+    u.perfil === "admin" &&
+    String(u.id) === process.env.SUPER_ADMIN_ID;
+  return u;
+}
+
+function negarAcesso(u, res) {
+  if (!u) {
+    res.status(401).json({ erro: "Usuário inexistente ou inativo." });
+    return true;
+  }
+  if (u.bloqueada || (u.restante !== null && u.restante <= 0)) {
+    res
+      .status(402)
+      .json({
+        erro: u.bloqueada
+          ? "Acesso suspenso"
+          : u.plano === "avaliacao"
+            ? "Seu período gratuito terminou"
+            : "Sua licença venceu",
+        suporte: suporte(),
+        oficina: u.oficina_id,
+      });
+    return true;
+  }
+  return false;
+}
+
+function registrarOficinas(app, db, autenticar) {
+  app.post("/api/oficinas", async (req, res) => {
+    const { oficina, admin, mecanico } = req.body || {};
+    const nome = texto(oficina?.nome);
+    const cnpj = texto(oficina?.cnpj).replace(/[.\s/-]/g, "");
+    const logo = texto(oficina?.logo);
+    if (
+      !nome ||
+      nome.length > 160 ||
+      (cnpj && !/^\d{14}$/.test(cnpj)) ||
+      texto(oficina?.telefone).length > 40 ||
+      texto(oficina?.endereco).length > 250 ||
+      (logo &&
+        (logo.length > 60000 ||
+          !/^data:image\/(png|jpeg|webp);base64,[a-zA-Z0-9+/]+=*$/.test(logo)))
+    ) {
+      return res
+        .status(400)
+        .json({
+          erro: "Confira os dados da oficina e os 14 dígitos do CNPJ, se informado.",
+        });
+    }
+    if (![admin, mecanico].every(validarConta))
+      return res.status(400).json({
+        erro: "Confira as duas contas. Use senhas de pelo menos 12 caracteres e até 72 bytes.",
+      });
+    let client;
+    try {
+      const contas = [admin, mecanico];
+      const hashes = await Promise.all(
+        contas.map((c) => bcrypt.hash(c.senha, 12)),
+      );
+      client = await db.connect();
+      await client.query("BEGIN");
+      const {
+        rows: [nova],
+      } = await client.query(
+        `INSERT INTO oficinas(nome,cnpj,telefone,endereco,logo) VALUES ($1,$2,$3,$4,$5)
+         RETURNING id,vence_em`,
+        [
+          nome,
+          cnpj || null,
+          texto(oficina.telefone),
+          texto(oficina.endereco),
+          logo || null,
+        ],
+      );
+      for (const [i, c] of contas.entries()) {
+        await client.query(
+          `INSERT INTO usuarios(oficina_id,perfil,nome,email,usuario,senha_hash)
+           VALUES ($1,$2,$3,$4,$5,$6)`,
+          [
+            nova.id,
+            i ? "mecanico" : "admin",
+            texto(c.nome),
+            texto(c.email).toLowerCase(),
+            texto(c.usuario),
+            hashes[i],
+          ],
+        );
+      }
+      await client.query("COMMIT");
+      res.status(201).json(nova);
+    } catch (e) {
+      if (client) await client.query("ROLLBACK");
+      if (e.code === "23505")
+        return res
+          .status(409)
+          .json({
+            erro: "CNPJ, usuário ou e-mail já cadastrado. Use dados diferentes nas duas contas ou entre com seu cadastro.",
+          });
+      res.status(500).json({ erro: "Não foi possível cadastrar a oficina." });
+    } finally {
+      client?.release();
+    }
+  });
+
+  app.get("/api/auth/acesso", autenticar, async (req, res) => {
+    const usuario = req.usuario;
+    if (usuario.perfil === "mecanico" && !req.query.revalidar) {
+      const {rows} = await db.query("SELECT logo FROM oficinas WHERE id=$1",[usuario.oficina_id]);
+      usuario.logo = rows[0]?.logo;
+    }
+    // O player e os links PDF não permitem enviar o cabeçalho Authorization.
+    const material = jwt.sign({ uso: "material" }, process.env.JWT_SECRET, {
+      subject: String(usuario.id),
+      expiresIn: Math.min(28800, Math.ceil(usuario.restante ?? 28800)),
+    });
+    res
+      .set("Cache-Control", "no-store")
+      .json({ usuario, material, suporte: suporte() });
+  });
+  function proprietario(req, res, next) {
+    if (!req.usuario.superAdmin) return res.sendStatus(403);
+    next();
+  }
+  app.get("/api/licencas", autenticar, proprietario, async (_req, res) => {
+    const { rows } =
+      await db.query(`SELECT o.id,o.nome,o.telefone,o.vence_em,o.plano,o.bloqueada,
+      o.vence_em<=now() vencida,u.email FROM oficinas o JOIN usuarios u ON u.oficina_id=o.id
+      WHERE o.plano <> 'original' AND u.perfil='admin' ORDER BY o.id DESC`);
+    res.json(rows);
+  });
+  app.patch("/api/licencas/:id", autenticar, proprietario, async (req, res) => {
+    const comandos = new Map([
+      [
+        "renovar",
+        "plano='mensal',bloqueada=false,vence_em=greatest(vence_em,now()) + interval '1 month'",
+      ],
+      ["prorrogar", "vence_em=greatest(vence_em,now()) + interval '24 hours'"],
+      ["bloquear", "bloqueada=true"],
+      ["desbloquear", "bloqueada=false"],
+    ]);
+    const comando = comandos.get(req.body?.acao);
+    if (!comando || !/^\d{1,18}$/.test(req.params.id))
+      return res.sendStatus(400);
+    const result = await db.query(
+      `UPDATE oficinas SET ${comando} WHERE id=$1 AND plano <> 'original' RETURNING vence_em,bloqueada`,
+      [req.params.id],
+    );
+    if (!result.rowCount) return res.sendStatus(404);
+    res.json(result.rows[0]);
+  });
+}
+module.exports = { registrarOficinas, acesso, negarAcesso };

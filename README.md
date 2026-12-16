@@ -147,3 +147,30 @@ Execute `npm test` na pasta `backend/` para as verificações de regressão. Ela
 A lista de mecânicos permite excluir uma conta mediante confirmação. Somente administradores podem usar a exclusão; contas de outros perfis não são removidas por essa rota. Se houver histórico vinculado que impeça a exclusão, use Desativar.
 
 No login do perfil Administrador, “Esqueci minha senha” solicita o e-mail cadastrado e chama `POST /api/auth/admin/recuperacao-senha`. A solicitação considera apenas administradores ativos, responde sem confirmar a existência do e-mail e limita novas solicitações durante um minuto. O link expira em 30 minutos e usa a tela existente de redefinição. Configure FRONTEND_URL e SMTP no backend; o endereço do frontend deve ser acessível no dispositivo em que o e-mail será aberto.
+
+## Oficinas, primeiro acesso e licenças
+
+### Atualização de uma instalação existente
+
+Se a base já possui a tabela `oficinas`, aplique somente `backend/migrations/20261216_prazo_avaliacao.sql` para alterar o prazo dos novos cadastros para 5 dias. Os vencimentos existentes são preservados.
+
+1. Faça backup do PostgreSQL e confirme que os cadastros atuais são de uma única oficina. A migração agrupa todos eles na oficina original, sem vencimento. Se houver mais de uma oficina na base antiga, separe esses registros antes da liberação.
+2. Em janela de manutenção, pare a API antiga. Aplique uma única vez `backend/migrations/20261216_oficinas.sql` com `psql -v ON_ERROR_STOP=1` no banco da aplicação. Instalações novas usam apenas `backend/schema.sql`, que já inclui essa migração.
+3. Identifique o responsável pela gestão das licenças com a consulta abaixo. Confirme a identidade e o uso de uma senha pessoal. Configure `SUPER_ADMIN_ID` com o ID do administrador escolhido e `WHATSAPP_LICENCAS` com o telefone comercial completo, incluindo 55 e DDD, somente números. Sem esses valores o painel e o link comercial ficam indisponíveis, respectivamente.
+4. Publique a API e a interface em conjunto. A versão antiga do APK não envia as credenciais exigidas nas consultas. Teste o login da oficina original, a biblioteca e uma oficina de avaliação antes de distribuir o novo APK. Em caso de reversão, restaure o backup e a versão compatível da API antes de reabrir o acesso.
+
+```sql
+SELECT u.id, u.nome, u.email
+FROM usuarios u JOIN oficinas o ON o.id = u.oficina_id
+WHERE o.plano = 'original' AND u.perfil = 'admin' AND u.ativo;
+```
+
+### Primeiro acesso da equipe
+
+Abra **Cadastrar minha oficina**. Informe o nome e, se quiser, CNPJ, telefone, endereço e logotipo. Crie contas distintas para o administrador e o mecânico, com e-mails e usuários exclusivos. Confira os dados antes de confirmar. Os 5 dias (120 horas) começam na confirmação. Entre como administrador e abra o guia no menu do perfil. Use **Sair da conta** para entrar como mecânico e configurar preços, serviços e clientes. O progresso do guia, o histórico de consultas, os custos e os rascunhos ficam no aparelho. Eles não são sincronizados entre celulares.
+
+### Gestão de licenças
+
+No perfil do proprietário, abra **Licenças**. Confira o Pix externamente antes de escolher **Renovar por 1 mês**. Cada confirmação acrescenta um mês ao vencimento ou à data atual se já expirou. A renovação também remove a suspensão. **Acrescentar 1 dia** preserva a suspensão. Remover uma suspensão não renova um prazo vencido.
+
+O servidor exige conexão e valida o prazo em cada consulta protegida. A avaliação vale por cadastro. Não há validação de titularidade de e-mail ou CNPJ, nem identificação de dispositivo para impedir outro cadastro com dados diferentes. Antes de abrir o cadastro ao público, configure limites de requisições no serviço de hospedagem e defina como validar a identidade das oficinas.

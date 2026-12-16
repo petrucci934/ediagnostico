@@ -157,6 +157,7 @@ test("Catálogo preserva valores separados de mão de obra e materiais", async (
   const res = resposta();
   await api.rota("post", "/api/catalogo-oficina").handlers.at(-1)(
     {
+      usuario: { oficina_id: "7" },
       body: {
         nome: "Troca",
         tipo: "servico",
@@ -175,6 +176,7 @@ test("Catálogo preserva valores separados de mão de obra e materiais", async (
     150,
     100,
     50,
+    "7",
   ]);
 });
 test("Redefinição de senha trata banco indisponível com resposta JSON", async () => {
@@ -219,7 +221,7 @@ test("Cálculos compartilhados mantêm o custo da hora e tratam jornada vazia", 
 test('cadastro de mecânico grava primeiro nome normalizado como usuário', async () => {
   const api = preparar();
   const res = resposta();
-  await api.rota('post', '/api/admin/mecanicos').handlers.at(-1)({ body: {
+  await api.rota('post', '/api/admin/mecanicos').handlers.at(-1)({ usuario: { oficina_id: "12" }, body: {
     nome: '  jOsÉ   da Silva  ', email: ' JOSE@EXEMPLO.COM ', senha: 'senha-forte-teste',
   } }, res);
   assert.equal(res.statusCode, 201);
@@ -228,17 +230,18 @@ test('cadastro de mecânico grava primeiro nome normalizado como usuário', asyn
   assert.equal(consulta.valores[3], 'JOSE');
 });
 
-test('edição de mecânico salva usuário com ou sem alteração de senha', async () => {
+test('edição de mecânico preserva usuário com ou sem alteração de senha', async () => {
   for (const senha of ['', 'nova-senha-teste']) {
     const api = preparar();
     const res = resposta();
-    await api.rota('put', '/api/admin/mecanicos/:id').handlers.at(-1)({ params: { id: '7' }, body: {
+    await api.rota('put', '/api/admin/mecanicos/:id').handlers.at(-1)({ usuario: { oficina_id: "12" }, params: { id: '7' }, body: {
       nome: '  pEtRuCcI  Lucena ', email: 'p@exemplo.com', ativo: true, senha,
     } }, res);
     assert.equal(res.statusCode, 200);
     const consulta = api.consultas.at(-1);
-    assert.match(consulta.sql, /usuario = \$5/);
-    assert.equal(consulta.valores[4], 'PETRUCCI');
+    assert.match(consulta.sql, /oficina_id=\$5/);
+    assert.doesNotMatch(consulta.sql, /usuario =/);
+    assert.equal(consulta.valores[4], '12');
     assert.equal(consulta.valores[3], '7');
     assert.equal(consulta.valores.length, senha ? 6 : 5);
     if (senha) assert.match(consulta.sql, /senha_hash = \$6/);
@@ -248,7 +251,7 @@ test('edição de mecânico salva usuário com ou sem alteração de senha', asy
 
 test('lista de mecânicos inclui usuário para edição', async () => {
   const api = preparar();
-  await api.rota('get', '/api/admin/mecanicos').handlers.at(-1)({}, resposta());
+  await api.rota('get', '/api/admin/mecanicos').handlers.at(-1)({ usuario: { oficina_id: "12" },}, resposta());
   assert.match(api.consultas[0].sql, /SELECT id, nome, email, usuario/);
 });
 
@@ -262,8 +265,8 @@ test('exclusão de mecânico exige administrador e limita a remoção ao perfil 
   rota.handlers[1]({ usuario: { perfil: 'mecanico' } }, mecanico, () => assert.fail('Acesso de mecânico'));
   assert.equal(mecanico.statusCode, 403);
   const res = resposta();
-  await rota.handlers.at(-1)({ params: { id: '7' } }, res);
+  await rota.handlers.at(-1)({ usuario: { oficina_id: "12" }, params: { id: '7' } }, res);
   assert.equal(res.statusCode, 204);
   assert.match(api.consultas.at(-1).sql, /perfil = 'mecanico'/);
-  assert.deepEqual(Array.from(api.consultas.at(-1).valores), ['7']);
+  assert.deepEqual(Array.from(api.consultas.at(-1).valores), ['7','12']);
 });

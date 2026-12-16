@@ -1,3 +1,4 @@
+import { chaveOficina } from "./oficina.js";
 import { calcularCustoHora } from "./calculosPrecificacao";
 import { Fragment, useState } from "react";
 import {
@@ -15,7 +16,7 @@ import {
   ChevronDown,
 } from "lucide-react";
 
-const CHAVE_PRECIFICACAO = "ediagnostico-precificacao";
+
 
 const configuracaoPadrao = {
   inicioSemana: "08:00",
@@ -29,7 +30,7 @@ const configuracaoPadrao = {
   margem: 30,
 };
 
-function carregarConfiguracao() {
+function carregarConfiguracao(CHAVE_PRECIFICACAO) {
   try {
     const salva = localStorage.getItem(CHAVE_PRECIFICACAO);
     if (!salva) return null;
@@ -289,11 +290,11 @@ function obterServicosReferencia(revisao) {
   return servicos.filter((servico) => nomes.has(servico.nome));
 }
 
-function TabelaPrecosNeon() {
+function TabelaPrecosNeon({usuario}) {
   const [filtroAno, setFiltroAno] = useState("todos");
   const [ordem, setOrdem] = useState("mes");
 
-  const configuracao = carregarConfiguracao();
+  const configuracao = carregarConfiguracao(chaveOficina("ediagnostico-precificacao",usuario));
   const custoHora = configuracao ? calcularCustoHora(configuracao) : 0;
   const margem = Number(configuracao?.margem);
   const margemValida = Number.isFinite(margem) && margem >= 0 && margem < 100;

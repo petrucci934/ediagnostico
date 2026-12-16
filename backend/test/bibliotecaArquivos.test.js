@@ -30,6 +30,7 @@ test('material cadastrado é servido do servidor com suporte a Range', async (t)
     assert.deepEqual(params, ['/videos/aula.mp4']); return { rowCount: 1 };
   } } });
   const res = resposta();
+  res.setHeader = (nome,valor) => { assert.equal(nome,"Cache-Control"); assert.match(valor,/no-store/); };
   res.sendFile = (arquivo, options) => {
     assert.equal(arquivo, path.join(raiz, 'videos/aula.mp4'));
     assert.equal(options.acceptRanges, true);

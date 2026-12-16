@@ -54,6 +54,7 @@ app.use((req, res, next) => {
 
 app.use(express.json());
 
+const { registrarOficinas, acesso, negarAcesso } = require("./oficinas");
 const jwt = require("jsonwebtoken");
 const bcrypt = require("bcryptjs");
 const registrarRotasRecuperacao = require("./passwordResetRoutes");
@@ -68,7 +69,9 @@ if (!process.env.JWT_SECRET) {
 // Autentica o token enviado pelo cliente
 
 async function autenticarToken(req, res, next) {
-  const cabecalho = req.headers.authorization;
+  if (req.usuario) return next();
+  const arquivo = req.path === "/api/biblioteca/arquivos/conteudo";
+  const cabecalho = req.headers.authorization || (arquivo && req.query.material ? "Bearer " + req.query.material : "");
 
   if (!cabecalho || !cabecalho.startsWith("Bearer ")) {
     return res.status(401).json({
@@ -88,30 +91,15 @@ async function autenticarToken(req, res, next) {
   }
 
   try {
-    const resultado = await db.query(
-      `SELECT perfil, ativo, deve_trocar_credenciais
-       FROM usuarios
-       WHERE id = $1`,
-      [payload.sub],
-    );
-
-    if (!resultado.rowCount || !resultado.rows[0].ativo) {
-      return res.status(401).json({
-        erro: "Usuário inexistente ou inativo.",
-      });
-    }
-
-    const usuario = resultado.rows[0];
-
-    req.usuario = {
-      ...payload,
-      perfil: usuario.perfil,
-    };
+    if (payload.uso && (payload.uso !== "material" || !arquivo)) return res.sendStatus(401);
+    const usuario = await acesso(db, payload.sub);
+    if (negarAcesso(usuario,res)) return;
+    req.usuario = {...usuario,sub:payload.sub};
 
     const rotaTrocaCredenciais =
       req.method === "PUT" && req.path === "/api/auth/credenciais";
 
-    if (usuario.deve_trocar_credenciais && !rotaTrocaCredenciais) {
+    if (usuario.deve_trocar_credenciais && !rotaTrocaCredenciais && req.path !== "/api/auth/acesso") {
       return res.status(403).json({
         erro: "Troque suas credenciais antes de continuar.",
         deve_trocar_credenciais: true,
@@ -158,6 +146,13 @@ function exigirAdmin(req, res, next) {
 
 // Conexão com o PostgreSQL
 const db = new Pool(configuracaoBanco(process.env));
+
+registrarOficinas(app,db,autenticarToken);
+app.use((req,res,next)=>{
+  if (!/^\/api\//i.test(req.path) || req.path === "/api/status" ||
+     (req.method === "POST" && ["/api/auth/login","/api/auth/admin/recuperacao-senha","/api/auth/redefinir-senha"].includes(req.path))) return next();
+  return autenticarToken(req,res,next);
+});
 
 registrarRotasBiblioteca({ app, db, autenticarToken, exigirEditor });
 registrarRotasConhecimento({ app, db, autenticarToken, exigirEditor });
@@ -208,6 +203,8 @@ app.post("/api/auth/login", async (req, res) => {
       });
     }
 
+    const conta = await acesso(db,usuario.id);
+    if (negarAcesso(conta,res)) return;
     const token = jwt.sign(
       {
         perfil: usuario.perfil,
@@ -223,6 +220,7 @@ app.post("/api/auth/login", async (req, res) => {
       mensagem: "Login realizado com sucesso.",
       token,
       usuario: {
+        oficina_id: conta.oficina_id,
         id: usuario.id,
         nome: usuario.nome,
         email: usuario.email,
@@ -291,11 +289,11 @@ app.get(
   "/api/admin/mecanicos",
   autenticarToken,
   exigirAdmin,
-  async (_req, res) => {
+  async (req, res) => {
     try {
       const resultado = await db.query(
         `SELECT id, nome, email, usuario, ativo, criado_em
-       FROM usuarios WHERE perfil = 'mecanico' ORDER BY nome, id`,
+       FROM usuarios WHERE perfil = 'mecanico' AND oficina_id=$1 ORDER BY nome, id`, [req.usuario.oficina_id],
       );
       res.json({ mecanicos: resultado.rows });
     } catch (erro) {
@@ -316,6 +314,8 @@ app.post(
         ? req.body.email.trim().toLowerCase()
         : "";
     const senha = typeof req.body?.senha === "string" ? req.body.senha : "";
+    const usuario = req.body?.usuario?.trim?.() || primeiroNomeUsuario(nome);
+    if (!/^[a-zA-Z0-9._-]{1,80}$/.test(usuario)) return res.status(400).json({erro:"Usuário inválido."});
     if (!nome || !email || senha.length < 8) {
       return res
         .status(400)
@@ -326,17 +326,17 @@ app.post(
     try {
       const senhaHash = await bcrypt.hash(senha, 10);
       const resultado = await db.query(
-        `INSERT INTO usuarios (nome, email, senha_hash, perfil, usuario)
-       VALUES ($1, $2, $3, 'mecanico', $4)
+        `INSERT INTO usuarios (nome, email, senha_hash, perfil, usuario, oficina_id)
+       VALUES ($1, $2, $3, 'mecanico', $4, $5)
        RETURNING id, nome, email, usuario, ativo, criado_em`,
-        [nome, email, senhaHash, primeiroNomeUsuario(nome)],
+        [nome, email, senhaHash, usuario, req.usuario.oficina_id],
       );
       res.status(201).json({ mecanico: resultado.rows[0] });
     } catch (erro) {
       if (erro.code === "23505")
         return res
           .status(409)
-          .json({ erro: "Já existe uma conta com este e-mail ou usuário (primeiro nome)." });
+          .json({ erro: "Já existe uma conta com este e-mail ou usuário." });
       console.error("Erro ao cadastrar mecânico:", erro.message);
       res.status(500).json({ erro: "Não foi possível cadastrar o mecânico." });
     }
@@ -368,13 +368,13 @@ app.put(
         });
     }
     try {
-      const valores = [nome, email, ativo, req.params.id, primeiroNomeUsuario(nome)];
-      let sql = `UPDATE usuarios SET nome = $1, email = $2, ativo = $3, usuario = $5
-               WHERE id = $4 AND perfil = 'mecanico'`;
+      const valores = [nome, email, ativo, req.params.id, req.usuario.oficina_id];
+      let sql = `UPDATE usuarios SET nome = $1, email = $2, ativo = $3
+               WHERE id = $4 AND oficina_id=$5 AND perfil = 'mecanico'`;
       if (senha) {
         valores.push(await bcrypt.hash(senha, 10));
-        sql = `UPDATE usuarios SET nome = $1, email = $2, ativo = $3, usuario = $5, senha_hash = $6
-             WHERE id = $4 AND perfil = 'mecanico'`;
+        sql = `UPDATE usuarios SET nome = $1, email = $2, ativo = $3, senha_hash = $6
+             WHERE id = $4 AND oficina_id=$5 AND perfil = 'mecanico'`;
       }
       const resultado = await db.query(
         `${sql} RETURNING id, nome, email, usuario, ativo, criado_em`,
@@ -387,7 +387,7 @@ app.put(
       if (erro.code === "23505")
         return res
           .status(409)
-          .json({ erro: "Já existe uma conta com este e-mail ou usuário (primeiro nome)." });
+          .json({ erro: "Já existe uma conta com este e-mail ou usuário." });
       console.error("Erro ao atualizar mecânico:", erro.message);
       res.status(500).json({ erro: "Não foi possível atualizar o mecânico." });
     }
@@ -397,7 +397,7 @@ app.put(
 app.delete("/api/admin/mecanicos/:id", autenticarToken, exigirAdmin, async (req, res) => {
   if (!/^\d+$/.test(req.params.id)) return res.status(400).json({ erro: "Identificador inválido." });
   try {
-    const resultado = await db.query("DELETE FROM usuarios WHERE id = $1 AND perfil = 'mecanico' RETURNING id", [req.params.id]);
+    const resultado = await db.query("DELETE FROM usuarios WHERE id = $1 AND oficina_id=$2 AND perfil = 'mecanico' RETURNING id", [req.params.id, req.usuario.oficina_id]);
     if (!resultado.rowCount) return res.status(404).json({ erro: "Mecânico não encontrado." });
     return res.status(204).end();
   } catch (erro) {
@@ -418,10 +418,10 @@ app.get(
   ["/api/clientes", "/api/admin/clientes"],
   autenticarToken,
   exigirAcessoClientes,
-  async (_req, res) => {
+  async (req, res) => {
     try {
       const resultado = await db.query(
-        "SELECT * FROM clientes ORDER BY nome, id",
+        "SELECT * FROM clientes WHERE oficina_id=$1 ORDER BY nome, id", [req.usuario.oficina_id],
       );
       res.json({ clientes: resultado.rows });
     } catch (erro) {
@@ -446,15 +446,14 @@ app.post(
 
     try {
       const resultado = await db.query(
-        `INSERT INTO clientes (nome, telefone, email, veiculo)
-       VALUES ($1, $2, $3, $4)
+        `INSERT INTO clientes (nome, telefone, email, veiculo, oficina_id)
+       VALUES ($1, $2, $3, $4, $5)
        RETURNING *`,
         [
           nome,
           texto(req.body.telefone) || null,
           texto(req.body.email).toLowerCase() || null,
-          texto(req.body.veiculo) || null,
-        ],
+          texto(req.body.veiculo) || null, req.usuario.oficina_id],
       );
 
       res.status(201).json({ cliente: resultado.rows[0] });
@@ -482,15 +481,14 @@ app.put(
       const resultado = await db.query(
         `UPDATE clientes
        SET nome = $1, telefone = $2, email = $3, veiculo = $4
-       WHERE id = $5
+       WHERE id = $5 AND oficina_id=$6
        RETURNING *`,
         [
           nome,
           texto(req.body.telefone) || null,
           texto(req.body.email).toLowerCase() || null,
           texto(req.body.veiculo) || null,
-          req.params.id,
-        ],
+          req.params.id, req.usuario.oficina_id],
       );
 
       if (!resultado.rowCount) {
@@ -511,9 +509,8 @@ app.delete(
   exigirAcessoClientes,
   async (req, res) => {
     try {
-      const resultado = await db.query("DELETE FROM clientes WHERE id = $1", [
-        req.params.id,
-      ]);
+      const resultado = await db.query("DELETE FROM clientes WHERE id = $1 AND oficina_id=$2", [
+        req.params.id, req.usuario.oficina_id]);
 
       if (!resultado.rowCount) {
         return res.status(404).json({ erro: "Cliente não encontrado." });
@@ -534,10 +531,10 @@ app.get(
   "/api/catalogo-oficina",
   autenticarToken,
   exigirEditor,
-  async (_req, res) => {
+  async (req, res) => {
     try {
       const resultado = await db.query(
-        "SELECT * FROM catalogo_oficina ORDER BY nome, id",
+        "SELECT * FROM catalogo_oficina WHERE oficina_id=$1 ORDER BY nome, id", [req.usuario.oficina_id],
       );
       res.json({ itens: resultado.rows });
     } catch (erro) {
@@ -575,16 +572,15 @@ app.post(
 
     try {
       const resultado = await db.query(
-        `INSERT INTO catalogo_oficina (nome, tipo, categoria, preco, mao_de_obra, materiais)
-       VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+        `INSERT INTO catalogo_oficina (nome, tipo, categoria, preco, mao_de_obra, materiais, oficina_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
         [
           nome.trim(),
           tipo,
           categoria?.trim() || null,
           valor,
           maoDeObra ?? null,
-          materiais ?? null,
-        ],
+          materiais ?? null, req.usuario.oficina_id],
       );
       res.status(201).json({ item: resultado.rows[0] });
     } catch (erro) {
@@ -626,7 +622,7 @@ app.put(
         `UPDATE catalogo_oficina
        SET nome = $1, tipo = $2, categoria = $3,
            preco = $4, mao_de_obra = $5, materiais = $6, atualizado_em = CURRENT_TIMESTAMP
-       WHERE id = $7 RETURNING *`,
+       WHERE id = $7 AND oficina_id=$8 RETURNING *`,
         [
           nome.trim(),
           tipo,
@@ -634,8 +630,7 @@ app.put(
           valor,
           maoDeObra ?? null,
           materiais ?? null,
-          req.params.id,
-        ],
+          req.params.id, req.usuario.oficina_id],
       );
 
       if (!resultado.rowCount) {
@@ -661,8 +656,8 @@ app.delete(
 
     try {
       const resultado = await db.query(
-        "DELETE FROM catalogo_oficina WHERE id = $1",
-        [req.params.id],
+        "DELETE FROM catalogo_oficina WHERE id = $1 AND oficina_id=$2",
+        [req.params.id, req.usuario.oficina_id],
       );
 
       if (!resultado.rowCount) {
@@ -682,12 +677,12 @@ app.get(
   "/api/admin/whatsapp-contatos",
   autenticarToken,
   exigirAdmin,
-  async (_req, res) => {
+  async (req, res) => {
     try {
       const resultado = await db.query(
         `SELECT id, nome, telefone, ativo, criado_em
-         FROM whatsapp_contatos
-         ORDER BY nome, id`,
+         FROM whatsapp_contatos WHERE oficina_id=$1
+         ORDER BY nome, id`, [req.usuario.oficina_id],
       );
 
       return res.json({ contatos: resultado.rows });
@@ -733,10 +728,10 @@ app.post(
 
     try {
       const resultado = await db.query(
-        `INSERT INTO whatsapp_contatos (nome, telefone)
-         VALUES ($1, $2)
+        `INSERT INTO whatsapp_contatos (nome, telefone, oficina_id)
+         VALUES ($1, $2, $3)
          RETURNING id, nome, telefone, ativo, criado_em`,
-        [nome, telefone],
+        [nome, telefone, req.usuario.oficina_id],
       );
 
       return res.status(201).json({
@@ -774,8 +769,8 @@ app.delete(
 
     try {
       const resultado = await db.query(
-        "DELETE FROM whatsapp_contatos WHERE id = $1 RETURNING id",
-        [id],
+        "DELETE FROM whatsapp_contatos WHERE id = $1 AND oficina_id=$2 RETURNING id",
+        [id, req.usuario.oficina_id],
       );
 
       if (!resultado.rowCount) {
@@ -794,14 +789,14 @@ app.delete(
   },
 );
 
-// Listar somente os contatos ativos para o botão público.
-app.get("/api/whatsapp-contatos", async (_req, res) => {
+// Listar somente os contatos ativos da oficina.
+app.get("/api/whatsapp-contatos", async (req, res) => {
   try {
     const resultado = await db.query(
       `SELECT nome, telefone
        FROM whatsapp_contatos
-       WHERE ativo = TRUE
-       ORDER BY nome, id`,
+       WHERE ativo = TRUE AND oficina_id=$1
+       ORDER BY nome, id`, [req.usuario.oficina_id],
     );
 
     return res.json({ contatos: resultado.rows });
@@ -1362,8 +1357,8 @@ app.get(
       const resultado = await db.query(
         `SELECT id, codigo_erro, fabricante, modelo,
               problema_relatado, status, criado_em, atualizado_em
-       FROM atendimentos
-       ORDER BY criado_em DESC`,
+       FROM atendimentos WHERE oficina_id=$1
+       ORDER BY criado_em DESC`, [req.usuario.oficina_id],
       );
 
       res.json({
@@ -1401,15 +1396,14 @@ app.post(
 
       const resultado = await db.query(
         `INSERT INTO atendimentos
-        (codigo_erro, fabricante, modelo, problema_relatado)
-       VALUES ($1, $2, $3, $4)
+        (codigo_erro, fabricante, modelo, problema_relatado, oficina_id)
+       VALUES ($1, $2, $3, $4, $5)
        RETURNING *`,
         [
           codigo_erro.trim().toUpperCase(),
           fabricante.trim(),
           modelo.trim(),
-          problema_relatado.trim(),
-        ],
+          problema_relatado.trim(), req.usuario.oficina_id],
       );
 
       res.status(201).json({
@@ -1451,9 +1445,9 @@ app.patch(
       const resultado = await db.query(
         `UPDATE atendimentos
        SET status = $1, atualizado_em = NOW()
-       WHERE id = $2
+       WHERE id = $2 AND oficina_id=$3
        RETURNING *`,
-        [status, id],
+        [status, id, req.usuario.oficina_id],
       );
 
       if (resultado.rows.length === 0) {
@@ -1497,8 +1491,8 @@ app.get("/api/testes-tecnicos", autenticarToken, async (req, res) => {
       JOIN vehicle_models vm ON vm.id = tt.vehicle_model_id
       JOIN manufacturers m ON m.id = vm.manufacturer_id
       JOIN fault_codes fc ON fc.id = tt.fault_code_id
-      ORDER BY tt.test_date DESC
-    `);
+      WHERE tt.oficina_id=$1 ORDER BY tt.test_date DESC
+    `, [req.usuario.oficina_id]);
 
     res.json({
       quantidade: resultado.rows.length,
@@ -1579,8 +1573,8 @@ app.post(
         evidence_notes,
         evidence_url,
         validation_status
-      )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'pending')
+      , oficina_id)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'pending', $9)
       RETURNING *`,
         [
           Number(vehicle_model_id),
@@ -1590,8 +1584,7 @@ app.post(
           observed_result.trim(),
           resultadoFinal,
           evidence_notes?.trim() || null,
-          evidence_url?.trim() || null,
-        ],
+          evidence_url?.trim() || null, req.usuario.oficina_id],
       );
 
       res.status(201).json({
@@ -1670,7 +1663,7 @@ app.put(
            outcome = $6,
            evidence_notes = $7,
            evidence_url = $8
-       WHERE id = $9
+       WHERE id = $9 AND oficina_id=$10
          AND validation_status = 'pending'
        RETURNING *`,
         [
@@ -1682,14 +1675,13 @@ app.put(
           outcome,
           evidence_notes.trim(),
           evidence_url?.trim() || null,
-          id,
-        ],
+          id, req.usuario.oficina_id],
       );
 
       if (resultado.rowCount === 0) {
         const consulta = await db.query(
-          "SELECT id, validation_status FROM technical_tests WHERE id = $1",
-          [id],
+          "SELECT id, validation_status FROM technical_tests WHERE id = $1 AND oficina_id=$2",
+          [id, req.usuario.oficina_id],
         );
 
         if (consulta.rowCount === 0) {
@@ -1761,9 +1753,9 @@ app.post(
       const teste = await client.query(
         `SELECT id, validation_status
          FROM technical_tests
-         WHERE id = $1
+         WHERE id = $1 AND oficina_id=$2
          FOR UPDATE`,
-        [id],
+        [id, req.usuario.oficina_id],
       );
 
       if (teste.rowCount === 0) {
@@ -1788,9 +1780,9 @@ app.post(
       const atualizacao = await client.query(
         `UPDATE technical_tests
          SET validation_status = $1
-         WHERE id = $2
+         WHERE id = $2 AND oficina_id=$3
          RETURNING id, validation_status`,
-        [decision, id],
+        [decision, id, req.usuario.oficina_id],
       );
 
       await client.query(
@@ -1849,8 +1841,8 @@ app.get(
 
     try {
       const teste = await db.query(
-        "SELECT id FROM technical_tests WHERE id = $1",
-        [id],
+        "SELECT id FROM technical_tests WHERE id = $1 AND oficina_id=$2",
+        [id, req.usuario.oficina_id],
       );
 
       if (teste.rowCount === 0) {

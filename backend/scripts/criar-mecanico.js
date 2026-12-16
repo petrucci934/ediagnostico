@@ -78,8 +78,8 @@ async function main() {
     const senha_hash = await bcrypt.hash(senha, 12);
 
     const resultado = await db.query(
-      `INSERT INTO usuarios (nome, email, senha_hash, perfil)
-       VALUES ($1, $2, $3, 'mecanico')
+      `INSERT INTO usuarios (oficina_id, nome, email, senha_hash, perfil)
+       VALUES ((SELECT id FROM oficinas WHERE plano='original'), $1, $2, $3, 'mecanico')
        RETURNING id, nome, email, perfil`,
       [nome, email, senha_hash]
     );

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import CampoSenha from "./CampoSenha";
 
 const clienteVazio = { nome: "", telefone: "", email: "", veiculo: "" };
-const mecanicoVazio = { nome: "", email: "", senha: "", ativo: true };
+const mecanicoVazio = { usuario:"", nome: "", email: "", senha: "", ativo: true };
 const contatoWhatsAppVazio = { nome: "", telefone: "" };
 
 function Administrador({ token }) {
@@ -264,18 +264,12 @@ function Administrador({ token }) {
             <label>
               Usuário
               <input
-                readOnly
-                value={formMecanico.nome
-                  .trim()
-                  .split(/\s+/)[0]
-                  .normalize("NFD")
-                  .replace(/[\u0300-\u036f]/g, "")
-                  .toUpperCase()}
+                required
+                readOnly={Boolean(mecanicoEditando)}
+                value={mecanicoEditando ? mecanicoEditando.usuario || mecanicoEditando.email : formMecanico.usuario}
+                onChange={e=>setFormMecanico({...formMecanico,usuario:e.target.value})}
               />
-              <small>
-                Gerado pelo primeiro nome, em maiúsculas e sem acentos. Ao
-                salvar, este será o usuário de acesso.
-              </small>
+              <small>{mecanicoEditando ? "O login é preservado ao editar." : "Use um nome de usuário exclusivo, sem espaços ou acentos."}</small>
             </label>
             <label>
               E-mail

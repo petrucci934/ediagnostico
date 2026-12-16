@@ -1,3 +1,4 @@
+import { chaveOficina } from "./oficina.js";
 import { Pencil, ChevronDown } from "lucide-react";
 import "./ConfiguracaoCustos.css";
 import { comportamentoRolagem } from "./preferenciasInterface.js";
@@ -10,37 +11,32 @@ import {
   atualizarConfiguracao,
 } from "./basePrecificacao";
 
-const CHAVE_PRECIFICACAO = "ediagnostico-precificacao";
+
 
 const configuracaoInicial = {
-  inicioSemana: "08:00",
-  fimSemana: "18:00",
-  almocoSemana: 60,
-  inicioSabado: "08:00",
-  fimSabado: "12:00",
-  almocoSabado: 0,
-
+  inicioSemana: "", fimSemana: "", almocoSemana: "",
+  inicioSabado: "", fimSabado: "", almocoSabado: "",
   despesas: {
-    aluguel: "0",
-    proLaboreFuncionarios: "0",
-    transporte: "0",
-    insumosOficina: "0",
-    insumosClientes: "0",
-    energia: "8",
-    agua: "0",
-    internet: "0",
-    contabilidade: "0",
-    ferramentas: "0",
-    outros: "0",
+    aluguel: "",
+    proLaboreFuncionarios: "",
+    transporte: "",
+    insumosOficina: "",
+    insumosClientes: "",
+    energia: "",
+    agua: "",
+    internet: "",
+    contabilidade: "",
+    ferramentas: "",
+    outros: "",
   },
 
-  produtividade: 70,
-  horasServico: "120",
-  pecas: "50",
-  margem: 30,
+  produtividade: "",
+  horasServico: "",
+  pecas: "",
+  margem: "",
 };
 
-function carregarConfiguracao() {
+function carregarConfiguracao(CHAVE_PRECIFICACAO) {
   try {
     const salva = localStorage.getItem(CHAVE_PRECIFICACAO);
 
@@ -53,7 +49,7 @@ function carregarConfiguracao() {
     return {
       ...configuracaoInicial,
       ...dados,
-      horasServico: Math.max(15, Number(dados.horasServico) || 15),
+      horasServico: dados.horasServico ?? "",
       despesas: Object.fromEntries(
         Object.entries(configuracaoInicial.despesas).map(
           ([chave, valorInicial]) => {
@@ -75,25 +71,19 @@ function carregarConfiguracao() {
     return configuracaoInicial;
   }
 }
-function Precificacao({ token }) {
+function Precificacao({ token, usuario }) {
+  const CHAVE_PRECIFICACAO = chaveOficina("ediagnostico-precificacao",usuario);
+  const chaveServicos = chaveOficina("ediagnostico-servicos-oficina",usuario);
   const nomeServicoRef = useRef(null);
   const [buscaServico, setBuscaServico] = useState("");
   const [sucessoServico, setSucessoServico] = useState("");
   const [erroServico, setErroServico] = useState("");
   const [salvandoServico, setSalvandoServico] = useState(false);
-  const [configuracao, setConfiguracao] = useState(carregarConfiguracao);
+  const [configuracao, setConfiguracao] = useState(()=>carregarConfiguracao(CHAVE_PRECIFICACAO));
   const [servicosOficina, setServicosOficina] = useState(() => {
     try {
       return (
-        JSON.parse(localStorage.getItem("ediagnostico-servicos-oficina")) || [
-          {
-            id: "exemplo-manete",
-            nome: "Troca de manete acelerador",
-            categoria: "Bicicleta elétrica",
-            maoDeObra: 120,
-            materiais: 300,
-          },
-        ]
+        JSON.parse(localStorage.getItem(chaveServicos)) || []
       );
     } catch {
       return [];
@@ -142,7 +132,7 @@ function Precificacao({ token }) {
   }, [token]);
   const [novoServico, setNovoServico] = useState({
     nome: "",
-    categoria: "Bicicleta elétrica",
+    categoria: "",
   });
 
   const {
@@ -165,18 +155,18 @@ function Precificacao({ token }) {
     } catch (erro) {
       console.error("Não foi possível salvar a precificação:", erro);
     }
-  }, [configuracao]);
+  }, [configuracao,CHAVE_PRECIFICACAO]);
 
   useEffect(() => {
     try {
       localStorage.setItem(
-        "ediagnostico-servicos-oficina",
+        chaveServicos,
         JSON.stringify(servicosOficina),
       );
     } catch (erro) {
       console.error("Não foi possível salvar a lista de serviços:", erro);
     }
-  }, [servicosOficina]);
+  }, [servicosOficina,chaveServicos]);
 
   function atualizarCampo(chave, valor) {
     setConfiguracao((atual) => atualizarConfiguracao(atual, chave, valor));
@@ -556,11 +546,13 @@ function Precificacao({ token }) {
             <label htmlFor="preco-veiculo">Tipo de veículo</label>
             <select
               id="preco-veiculo"
+              required
               value={novoServico.categoria}
               onChange={(e) =>
                 setNovoServico({ ...novoServico, categoria: e.target.value })
               }
             >
+              <option value="">Selecione o veículo</option>
               {tiposVeiculo.map((tipo) => (
                 <option key={tipo}>{tipo}</option>
               ))}

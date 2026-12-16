@@ -1,0 +1,120 @@
+.entrada {
+  width: min(100% - 36px, 470px);
+  margin: clamp(24px, 7vh, 84px) auto 48px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  color: var(--text-h);
+}
+.entrada .assinatura {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: var(--accent);
+  letter-spacing: 0.08em;
+  margin-bottom: 36px;
+}
+.entrada h1 {
+  font-size: clamp(28px, 6vw, 40px);
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+  margin: 14px 0;
+}
+.entrada p {
+  color: var(--text);
+  line-height: 1.55;
+  margin: 8px 0 20px;
+}
+.entrada form,
+.entrada article {
+  display: grid;
+  gap: 14px;
+}
+.entrada article {
+  border-top: 1px solid var(--border);
+  padding: 24px 0;
+}
+.entrada label {
+  font-size: 15px;
+  display: block;
+}
+.entrada input:not([type="checkbox"]) {
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  border: 1px solid var(--border);
+  background: #101e30;
+  color: var(--text-h);
+  font-size: 16px;
+  border-radius: 9px;
+  padding: 10px 12px;
+  margin-top: 5px;
+}
+.entrada input[type="file"] {
+  font-size: 13px;
+}
+.entrada .campo-senha input {
+  padding-right: 48px;
+}
+.entrada button:not(.botao-ver-senha),
+.entrada a {
+  display: block;
+  text-align: center;
+  width: 100%;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-h);
+  font: inherit;
+  font-weight: 600;
+  padding: 12px;
+  border-radius: 10px;
+  cursor: pointer;
+  min-height: 46px;
+  margin-top: 8px;
+  text-decoration: none;
+}
+.entrada .principal-acesso:not(.botao-ver-senha) {
+  color: var(--bg);
+  background: var(--accent);
+}
+.entrada button:disabled {
+  opacity: 0.55;
+}
+.entrada :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.entrada progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  accent-color: var(--accent);
+  margin: 8px 0;
+}
+.entrada .passo {
+  display: flex;
+  gap: 14px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--border);
+  line-height: 1.45;
+}
+.entrada input[type="checkbox"] {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+}
+.entrada [role="status"],
+.entrada [role="alert"] {
+  color: #ffe099;
+}
+.prazo {
+  font-size: 14px;
+  padding: 9px 14px;
+  background: #192d37;
+  color: var(--accent);
+  text-align: center;
+}
+.prazo a {
+  color: inherit;
+  text-decoration: underline;
+}

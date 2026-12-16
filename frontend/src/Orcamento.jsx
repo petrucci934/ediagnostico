@@ -41,7 +41,7 @@ function calcularValores(servico) {
     : { maoDeObra: preco, materiais: 0 };
 }
 
-function OrcamentoFormulario({ onPrecificar, ativo, token, chaveRascunho }) {
+function OrcamentoFormulario({ oficina, onPrecificar, ativo, token, chaveRascunho }) {
   const [inicial] = useState(() => lerRascunho(chaveRascunho));
   const [statusRascunho, setStatusRascunho] = useState(inicial.status);
   const [desfazerSelecao, setDesfazerSelecao] = useState(null);
@@ -249,7 +249,7 @@ ${observacoes ? `📝 Observações: ${observacoes}\n\n` : ""}Podemos seguir com
 
 Obrigado pela confiança! Será um prazer cuidar do seu veículo elétrico. 🤝
 
-⚡ *E-Diagnóstico*
+⚡ *${oficina.plano === "original" ? "E-Diagnóstico" : oficina.oficina}*
 Tecnologia e precisão para cuidar do seu veículo elétrico.`;
 
     const urlWhatsApp = criarLinkWhatsApp(
@@ -316,6 +316,11 @@ Tecnologia e precisão para cuidar do seu veículo elétrico.`;
         <aside className="orcamento-resumo">
           <div className="orcamento-titulo-painel">
             <div>
+              {oficina.plano !== "original" && <>
+                {oficina.logo && <img src={oficina.logo} width="64" alt="" />}
+                <strong>{oficina.oficina}</strong>
+                <p>{[oficina.cnpj,oficina.telefone,oficina.endereco].filter(Boolean).join(" · ")}</p>
+              </>}
               <h3>Resumo do orçamento</h3>
               <p>Confira os valores e os itens selecionados.</p>
             </div>

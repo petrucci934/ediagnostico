@@ -2,10 +2,14 @@ import { EVENTO_SESSAO_ENCERRADA, respostaEncerraSessao } from "./sessao.js";
 
 const API_URL = import.meta.env?.VITE_API_URL || "";
 
+let sessao;
+export function usarSessao(dados) {
+  sessao = dados;
+}
 const fetchOriginal = globalThis.fetch.bind(globalThis);
 
 export function urlMaterial(caminho) {
-  return `${API_URL.replace(/\/+$/, "")}/api/biblioteca/arquivos/conteudo?caminho=${encodeURIComponent(caminho)}`;
+  return `${API_URL.replace(/\/+$/, "")}/api/biblioteca/arquivos/conteudo?caminho=${encodeURIComponent(caminho)}&material=${encodeURIComponent(sessao?.material || "")}`;
 }
 
 export async function apiFetch(url, options = {}) {
@@ -14,19 +18,44 @@ export async function apiFetch(url, options = {}) {
       ? `${API_URL}${url}`
       : url;
 
+  if (sessao && typeof url === "string" && url.startsWith("/api/")) {
+    const headers = new Headers(options.headers);
+    if (!headers.has("Authorization"))
+      headers.set("Authorization", "Bearer " + sessao.token);
+    options = { ...options, headers };
+  }
   const resposta = await fetchOriginal(destino, options);
   const endereco = typeof url === "string" ? url : url?.url;
   // Só respostas da nossa API e do token ainda em uso encerram a sessão.
-  const nossaApi = typeof endereco === "string" && (
-    endereco.startsWith("/api/") ||
-    (API_URL && endereco.startsWith(`${API_URL.replace(/\/+$/, "")}/api/`))
-  );
+  const nossaApi =
+    typeof endereco === "string" &&
+    (endereco.startsWith("/api/") ||
+      (API_URL && endereco.startsWith(`${API_URL.replace(/\/+$/, "")}/api/`)));
   if (nossaApi && !endereco.split("?")[0].endsWith("/auth/login")) {
-    const autorizacao = new Headers(options.headers ?? url?.headers).get("Authorization");
+    const autorizacao = new Headers(options.headers ?? url?.headers).get(
+      "Authorization",
+    );
     let tokenAtual;
-    try { tokenAtual = localStorage.getItem("ediagnostico-token"); } catch { /* Sem armazenamento, a sessão não é persistida. */ }
+    try {
+      tokenAtual = localStorage.getItem("ediagnostico-token");
+    } catch {
+      /* Sem armazenamento, a sessão não é persistida. */
+    }
+    if (
+      resposta.status === 402 &&
+      tokenAtual &&
+      autorizacao === "Bearer " + tokenAtual
+    ) {
+      window.dispatchEvent(
+        new CustomEvent("oficina-bloqueada", {
+          detail: await resposta.clone().json(),
+        }),
+      );
+    }
     if (respostaEncerraSessao(resposta.status, autorizacao, tokenAtual)) {
-      window.dispatchEvent(new CustomEvent(EVENTO_SESSAO_ENCERRADA, { detail: tokenAtual }));
+      window.dispatchEvent(
+        new CustomEvent(EVENTO_SESSAO_ENCERRADA, { detail: tokenAtual }),
+      );
     }
   }
   return resposta;

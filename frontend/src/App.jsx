@@ -1,4 +1,5 @@
-import { EVENTO_SESSAO_ENCERRADA, expiracaoToken } from "./sessao.js";
+import AcessoOficina from "./AcessoOficina";
+import { chaveOficina } from "./oficina.js";
 import { comportamentoRolagem } from "./preferenciasInterface.js";
 import {
   Children,
@@ -12,9 +13,6 @@ import {
 } from "react";
 import {
   UserRound,
-  Wrench,
-  ShieldCheck,
-  ClipboardList,
   Search,
   CarFront,
   Bike,
@@ -27,13 +25,11 @@ import CatalogoDiagnosticos from "./CatalogoDiagnosticos";
 import { catalogoDiagnosticos, filtrarCatalogo, resultadoCatalogo } from "./catalogoDiagnosticos";
 import { atualizarHistorico, validarHistorico, restaurarFiltrosHistorico } from "./historicoConsultas.js";
 import RedefinirSenha from "./RedefinirSenha";
-import RecuperacaoAdmin from "./RecuperacaoAdmin";
 import Precificacao from "./Precificacao";
 import Orcamento from "./Orcamento";
 import CadastrosOficina from "./CadastrosOficina";
 import Administrador from "./Administrador";
 import PrimeiroAcessoAdmin from "./PrimeiroAcessoAdmin";
-import CampoSenha from "./CampoSenha";
 import TrilhaConhecimento, { CardTrilhaConhecimento } from "./TrilhaConhecimento";
 import TabelaPrecosNeon from "./TabelaPrecosNeon";
 import { obterMenuPrincipal, itemMenuAtivo, agruparMenuPrincipal } from "./menuPrincipal";
@@ -783,7 +779,17 @@ function BotaoWhatsApp() {
   );
 }
 
-function App() {
+function PrecosDaOficina() {
+  const { itens, carregando, erro } = useListaConsulta("/api/catalogo-oficina","itens","preços da oficina");
+  if (carregando || erro) return <p>{erro || "Carregando serviços…"}</p>;
+  const servicos = itens.filter(item => item.tipo === "servico");
+  if (!servicos.length) return <p>Adicione serviços em Cadastros da oficina para mostrar seus preços aqui.</p>;
+  return <dl>{servicos.map(item => <div key={item.id}><dt>{item.nome}</dt><dd>{Number(item.preco).toLocaleString("pt-BR",{style:"currency", currency:"BRL"})}</dd></div>)}</dl>;
+}
+
+function App({prazo,usuarioLogado,token,sair,abrirGuia,abrirLicencas}) {
+  const perfil = usuarioLogado.perfil;
+  const chaveHistorico = chaveOficina("ediagnostico-historico",usuarioLogado);
   const [codigo, setCodigo] = useState("");
   const [resultado, setResultado] = useState(null);
   const [carregando, setCarregando] = useState(false);
@@ -799,18 +805,7 @@ function App() {
   const [estadoProcedimentos, setEstadoProcedimentos] = useState("carregando");
   const [contextoDiagnostico, setContextoDiagnostico] = useState({});
   const consultaAtualRef = useRef(0);
-  const [telaAtual, setTelaAtual] = useState(() => {
-    try {
-      const perfilSalvo = JSON.parse(
-        localStorage.getItem("ediagnostico-usuario"),
-      )?.perfil;
-      if (perfilSalvo === "admin") return "administracao";
-      if (perfilSalvo === "mecanico") return "testes";
-    } catch {
-      // Mantém o diagnóstico como tela inicial se não houver perfil salvo válido.
-    }
-    return "diagnostico";
-  });
+  const [telaAtual,setTelaAtual] = useState(perfil === "admin" ? "administracao" : perfil === "mecanico" ? "testes" : "diagnostico");
   const [filtroStatus, setFiltroStatus] = useState("todos");
   const [atendimentos, setAtendimentos] = useState([]);
   const [menuAberto, setMenuAberto] = useState(false);
@@ -878,136 +873,17 @@ function App() {
   });
   const [codigosTeste, setCodigosTeste] = useState([]);
 
-  const [perfil, setPerfil] = useState(() => {
-    try {
-      return (
-        JSON.parse(localStorage.getItem("ediagnostico-usuario"))?.perfil || ""
-      );
-    } catch {
-      return "";
-    }
-  });
-  const [token, setToken] = useState(
-    () => localStorage.getItem("ediagnostico-token") || "",
-  );
-  const [usuarioLogado, setUsuarioLogado] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem("ediagnostico-usuario")) || null;
-    } catch {
-      return null;
-    }
-  });
-  const [emailLogin, setEmailLogin] = useState("");
-  const [senhaLogin, setSenhaLogin] = useState("");
-  const [erroLogin, setErroLogin] = useState("");
   const [perfilEscolhido, setPerfilEscolhido] = useState("");
-  const [carregandoLogin, setCarregandoLogin] = useState(false);
   const [historico, setHistorico] = useState(() => {
     try {
-      return validarHistorico(JSON.parse(localStorage.getItem("ediagnostico-historico")));
+      return validarHistorico(JSON.parse(localStorage.getItem(chaveHistorico)));
     } catch {
       return [];
     }
   });
   useEffect(() => {
-    try { localStorage.setItem("ediagnostico-historico", JSON.stringify(historico)); } catch { /* Mantém o histórico em memória quando o navegador bloqueia armazenamento. */ }
-  }, [historico]);
-
-  useEffect(() => {
-    if (!token) return;
-    let timer;
-    const encerrar = (evento) => {
-      if (evento && evento.detail !== token) return;
-      try {
-        localStorage.removeItem("ediagnostico-token");
-        localStorage.removeItem("ediagnostico-usuario");
-      } catch { /* A interface também encerra a sessão sem acesso ao storage. */ }
-      setToken("");
-      setUsuarioLogado(null);
-      setPerfil("");
-      setPerfilEscolhido("");
-      setEmailLogin("");
-      setSenhaLogin("");
-      setErroLogin("");
-      setTelaAtual("diagnostico");
-      setResultado(null);
-      setErro("");
-      setSugestoes([]);
-      setProcedimentos([]);
-      setAtendimentos([]);
-      setErroAtendimentos("");
-      setTestesTecnicos([]);
-      setMenuAberto(false);
-      setMenuPerfilAberto(false);
-      window.scrollTo({ top: 0, behavior: "auto" });
-    };
-    const verificar = () => {
-      clearTimeout(timer);
-      const expiracao = expiracaoToken(token);
-      if (expiracao === null) return; // A API decidirá sobre tokens inválidos.
-      const restante = expiracao - Date.now();
-      if (restante <= 0) encerrar();
-      else timer = setTimeout(verificar, Math.min(restante, 2147483647));
-    };
-    window.addEventListener(EVENTO_SESSAO_ENCERRADA, encerrar);
-    window.addEventListener("focus", verificar);
-    document.addEventListener("visibilitychange", verificar);
-    // Agenda fora do efeito para manter as atualizações de estado assíncronas.
-    timer = setTimeout(verificar, 0);
-    return () => {
-      clearTimeout(timer);
-      window.removeEventListener(EVENTO_SESSAO_ENCERRADA, encerrar);
-      window.removeEventListener("focus", verificar);
-      document.removeEventListener("visibilitychange", verificar);
-    };
-  }, [token]);
-
-  async function fazerLogin(event) {
-    event.preventDefault();
-    setErroLogin("");
-    setCarregandoLogin(true);
-
-    try {
-      const resposta = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          login: emailLogin,
-          senha: senhaLogin,
-        }),
-      });
-
-      const dados = await resposta.json();
-
-      if (!resposta.ok) {
-        throw new Error(dados.erro || "Não foi possível realizar o login.");
-      }
-
-      localStorage.setItem("ediagnostico-token", dados.token);
-      localStorage.setItem(
-        "ediagnostico-usuario",
-        JSON.stringify(dados.usuario),
-      );
-
-      setToken(dados.token);
-      setUsuarioLogado(dados.usuario);
-      setPerfil(dados.usuario.perfil);
-      setSenhaLogin("");
-      setTelaAtual(
-        dados.usuario.perfil === "mecanico"
-          ? "testes"
-          : dados.usuario.perfil === "admin"
-            ? "administracao"
-            : "diagnostico",
-      );
-    } catch (erro) {
-      setErroLogin(erro.message);
-    } finally {
-      setCarregandoLogin(false);
-    }
-  }
+    try { localStorage.setItem(chaveHistorico, JSON.stringify(historico)); } catch { /* Mantém o histórico em memória quando o navegador bloqueia armazenamento. */ }
+  }, [historico,chaveHistorico]);
 
   const carregarTestes = useCallback(async () => {
     setCarregandoTestes(true);
@@ -1312,7 +1188,7 @@ function App() {
             type="button"
             className="cabecalho-inicio"
             onClick={() => {
-              setTelaAtual("diagnostico");
+              setTelaAtual(perfil === "admin" ? "administracao" : "diagnostico");
               setMenuAberto(false);
             }}
           >
@@ -1345,41 +1221,14 @@ function App() {
 
             {menuPerfilAberto && (
               <div id="menu-troca-perfil" className="menu-troca-perfil">
-                {[
-                  { valor: "admin", texto: "Administrador" },
-                  { valor: "cliente", texto: "Cliente" },
-                  { valor: "mecanico", texto: "Mecânico" },
-                  { valor: "revisor", texto: "Supervisor" },
-                ].map((opcao) => (
-                  <button
-                    key={opcao.valor}
-                    type="button"
-                    onClick={() => {
-                      localStorage.removeItem("ediagnostico-token");
-                      localStorage.removeItem("ediagnostico-usuario");
-
-                      setToken("");
-                      setUsuarioLogado(null);
-                      setPerfil("");
-                      setPerfilEscolhido(opcao.valor);
-                      setEmailLogin("");
-                      setSenhaLogin("");
-                      setErroLogin("");
-                      setTelaAtual("diagnostico");
-                      setResultado(null);
-                      setErro("");
-                      setSugestoes([]);
-                      setProcedimentos([]);
-                      setAtendimentos([]);
-                      setErroAtendimentos("");
-                      setTestesTecnicos([]);
-                      setMenuAberto(false);
-                      setMenuPerfilAberto(false);
-                    }}
-                  >
-                    {opcao.texto}
-                  </button>
-                ))}
+                <button type="button" onClick={abrirGuia}>Guia de primeiro acesso</button>
+                {usuarioLogado.superAdmin && <button type="button" onClick={abrirLicencas}>Licenças</button>}
+                {perfil === "mecanico" && <button type="button" onClick={()=>{
+                  setPerfilEscolhido(ehCliente ? "" : "cliente");
+                  setTelaAtual("diagnostico");
+                  setMenuPerfilAberto(false);
+                }}>{ehCliente ? "Voltar ao diagnóstico" : "Visão do cliente"}</button>}
+                <button type="button" onClick={sair}>Sair da conta</button>
               </div>
             )}
           </div>
@@ -1419,130 +1268,8 @@ function App() {
           </nav>
         </header>
 
+        {prazo}
         <div id="conteudo-principal" tabIndex={-1} className="inicio-conteudo" aria-label="Início do conteúdo" />
-        {!usuarioLogado &&
-          (!perfilEscolhido || perfilEscolhido !== "cliente") && (
-            <section className="principal">
-              {!perfilEscolhido && (
-                <>
-                  <span className="etiqueta">BEM-VINDO AO E-DIAGNÓSTICO</span>
-
-                  <h1>
-                    Como deseja acessar?
-                    <br />
-                    <span>Escolha seu perfil.</span>
-                  </h1>
-
-                  <p className="introducao">
-                    Selecione uma opção para continuar.
-                  </p>
-                </>
-              )}
-              {!perfilEscolhido ? (
-                <div className="selecao-perfis">
-                  <button
-                    type="button"
-                    className="cartao-perfil"
-                    onClick={() => {
-                      setPerfilEscolhido("cliente");
-                      setPerfil("");
-                      setTelaAtual("diagnostico");
-                    }}
-                  >
-                    <UserRound className="icone-perfil cliente" size={25} />
-                    <strong>Cliente</strong>
-                    <span>Consultar falhas, causas e preços estimados.</span>
-                    <small className="etiqueta-acesso publico">Sem login</small>
-                  </button>
-                  <button
-                    type="button"
-                    className="cartao-perfil"
-                    onClick={() => setPerfilEscolhido("mecanico")}
-                  >
-                    <Wrench className="icone-perfil mecanico" size={25} />
-                    <strong>Mecânico</strong>
-                    <span>Registrar testes e procedimentos técnicos.</span>
-                    <small className="etiqueta-acesso">Com login</small>
-                  </button>
-
-                  <button
-                    type="button"
-                    className="cartao-perfil"
-                    onClick={() => setPerfilEscolhido("revisor")}
-                  >
-                    <ShieldCheck className="icone-perfil revisor" size={25} />
-                    <strong>Revisor técnico</strong>
-                    <span>Analisar e aprovar testes técnicos.</span>
-                    <small className="etiqueta-acesso">Com login</small>
-                  </button>
-
-                  <button
-                    type="button"
-                    className="cartao-perfil"
-                    onClick={() => setPerfilEscolhido("admin")}
-                  >
-                    <ClipboardList
-                      className="icone-perfil administrador"
-                      size={25}
-                    />
-                    <strong>Administrador</strong>
-                    <span>Gerenciar usuários e configurações.</span>
-                    <small className="etiqueta-acesso">Com login</small>
-                  </button>
-                </div>
-              ) : perfilEscolhido !== "cliente" ? (
-                <form
-                  className="formulario formulario-login"
-                  onSubmit={fazerLogin}
-                >
-                  <h1>Entrar como {({admin:"Administrador",mecanico:"Mecânico",revisor:"Revisor técnico"})[perfilEscolhido] || perfilEscolhido}</h1>
-
-                  <label htmlFor="emailLogin">Usuário ou e-mail</label>
-                  <input
-                    id="emailLogin"
-                    type="text"
-                    autoComplete="username"
-                    value={emailLogin}
-                    onChange={(event) => setEmailLogin(event.target.value)}
-                    placeholder="Usuário ou e-mail"
-                    required
-                  />
-
-                  <label htmlFor="senhaLogin">Senha</label>
-                  <CampoSenha
-                    id="senhaLogin"
-                    autoComplete="current-password"
-                    value={senhaLogin}
-                    onChange={(event) => setSenhaLogin(event.target.value)}
-                    placeholder="Digite sua senha"
-                    required
-                  />
-
-                  {erroLogin && <p role="alert">{erroLogin}</p>}
-
-                  {perfilEscolhido === "admin" && <RecuperacaoAdmin />}
-
-                  <div className="login-acoes">
-                    <button type="submit" disabled={carregandoLogin}>
-                      {carregandoLogin ? "Entrando..." : "Entrar"}
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPerfilEscolhido("");
-                        setErroLogin("");
-                        setSenhaLogin("");
-                      }}
-                    >
-                      Voltar
-                    </button>
-                  </div>
-                </form>
-              ) : null}
-            </section>
-          )}
-
         {((perfil && perfil !== "admin" && usuarioLogado?.perfil !== "admin") ||
           perfilEscolhido === "cliente") &&
           telaAtual === "diagnostico" && (
@@ -1611,7 +1338,7 @@ function App() {
                     role="tabpanel"
                     aria-label="Tabela de serviços e preços"
                   >
-                    <TabelaPrecosNeon />
+                    {usuarioLogado.plano === "original" ? <TabelaPrecosNeon usuario={usuarioLogado} /> : <PrecosDaOficina />}
                   </div>
 
                   <section className="beneficios-moto">
@@ -2311,21 +2038,14 @@ function App() {
           usuarioLogado.deve_trocar_credenciais && (
             <PrimeiroAcessoAdmin
               token={token}
-              onFinalizado={(usuarioAtualizado) => {
-                localStorage.setItem(
-                  "ediagnostico-usuario",
-                  JSON.stringify(usuarioAtualizado),
-                );
-                setUsuarioLogado(usuarioAtualizado);
-                setTelaAtual("administracao");
-              }}
+              onFinalizado={() => window.location.reload()}
             />
           )}
         {(perfil === "admin" || usuarioLogado?.perfil === "admin") &&
           !usuarioLogado?.deve_trocar_credenciais &&
           telaAtual === "administracao" && <Administrador token={token} />}
         {ehMecanico && telaAtual === "precificacao" && (
-          <Precificacao token={token} />
+          <Precificacao usuario={usuarioLogado} token={token} />
         )}
 
         {perfil === "mecanico" && telaAtual === "testes" && abaTeste === "biblioteca" && (
@@ -2727,8 +2447,8 @@ function App() {
               </section>
             )}
             {abaTeste === "orcamento" && (
-              <Orcamento
-                chaveRascunho={usuarioLogado?.id != null ? `${usuarioLogado.oficina_id ?? usuarioLogado.oficinaId ?? "oficina"}:${usuarioLogado.id}` : usuarioLogado?.email ? `usuario:${usuarioLogado.email.toLowerCase()}` : null}
+              <Orcamento oficina={usuarioLogado}
+                chaveRascunho={usuarioLogado?.id != null ? `${usuarioLogado.plano === "original" ? "oficina" : usuarioLogado.oficina_id}:${usuarioLogado.id}` : usuarioLogado?.email ? `usuario:${usuarioLogado.email.toLowerCase()}` : null}
                 onPrecificar={() => setTelaAtual("precificacao")}
                 ativo={abaTeste === "orcamento"}
                 token={token}
@@ -2757,6 +2477,6 @@ export default function Aplicacao() {
   return window.location.pathname === "/redefinir-senha" ? (
     <RedefinirSenha />
   ) : (
-    <App />
+    <AcessoOficina Aplicativo={App} />
   );
 }
