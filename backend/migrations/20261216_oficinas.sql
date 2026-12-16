@@ -7,7 +7,7 @@ CREATE TABLE oficinas (
   endereco VARCHAR(250),
   logo TEXT,
   criada_em TIMESTAMPTZ NOT NULL DEFAULT now(),
-  vence_em TIMESTAMPTZ DEFAULT now() + interval '120 hours',
+  vence_em TIMESTAMPTZ DEFAULT now() + interval '24 hours',
   plano TEXT NOT NULL DEFAULT 'avaliacao' CHECK (plano IN ('original','avaliacao','mensal')),
   bloqueada BOOLEAN NOT NULL DEFAULT false,
   CHECK ((plano = 'original') = (vence_em IS NULL))

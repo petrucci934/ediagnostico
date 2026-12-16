@@ -13,7 +13,7 @@ const descricoes = [
   "Informe o nome da oficina. Os outros dados são opcionais.",
   "Esta conta gerencia a equipe e os clientes.",
   "Use outro usuário e outro e-mail. Esta conta faz diagnósticos e orçamentos.",
-  "Os 5 dias começam ao confirmar. Não há cobrança automática.",
+  "As 24 horas começam ao confirmar. Não há cobrança automática.",
 ];
 
 export default function CadastroOficina({ entrar, bloquear }) {
@@ -102,7 +102,7 @@ export default function CadastroOficina({ entrar, bloquear }) {
         <>
           <h1>Bem-vindo à sua oficina</h1>
           <p>
-            Cadastre sua equipe para testar por 5 dias. Se a oficina já está
+            Cadastre sua equipe para testar por 24 horas. Se a oficina já está
             cadastrada, entre com sua conta.
           </p>
           <button className="principal-acesso" onClick={() => ir(0)}>
@@ -229,7 +229,7 @@ export default function CadastroOficina({ entrar, bloquear }) {
               {ocupado
                 ? "Aguarde…"
                 : etapa === 3
-                  ? "Iniciar 5 dias grátis"
+                  ? "Iniciar 24 horas grátis"
                   : etapa === -1
                     ? "Entrar"
                     : "Continuar"}

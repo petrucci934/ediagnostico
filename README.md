@@ -152,7 +152,7 @@ No login do perfil Administrador, “Esqueci minha senha” solicita o e-mail ca
 
 ### Atualização de uma instalação existente
 
-Se a base já possui a tabela `oficinas`, aplique somente `backend/migrations/20261216_prazo_avaliacao.sql` para alterar o prazo dos novos cadastros para 5 dias. Os vencimentos existentes são preservados.
+Se a base já possui a tabela `oficinas`, aplique somente `backend/migrations/20261216_prazo_avaliacao.sql` para alterar o prazo dos novos cadastros para 24 horas. Os vencimentos existentes são preservados.
 
 1. Faça backup do PostgreSQL e confirme que os cadastros atuais são de uma única oficina. A migração agrupa todos eles na oficina original, sem vencimento. Se houver mais de uma oficina na base antiga, separe esses registros antes da liberação.
 2. Em janela de manutenção, pare a API antiga. Aplique uma única vez `backend/migrations/20261216_oficinas.sql` com `psql -v ON_ERROR_STOP=1` no banco da aplicação. Instalações novas usam apenas `backend/schema.sql`, que já inclui essa migração.
@@ -167,7 +167,7 @@ WHERE o.plano = 'original' AND u.perfil = 'admin' AND u.ativo;
 
 ### Primeiro acesso da equipe
 
-Abra **Cadastrar minha oficina**. Informe o nome e, se quiser, CNPJ, telefone, endereço e logotipo. Crie contas distintas para o administrador e o mecânico, com e-mails e usuários exclusivos. Confira os dados antes de confirmar. Os 5 dias (120 horas) começam na confirmação. Entre como administrador e abra o guia no menu do perfil. Use **Sair da conta** para entrar como mecânico e configurar preços, serviços e clientes. O progresso do guia, o histórico de consultas, os custos e os rascunhos ficam no aparelho. Eles não são sincronizados entre celulares.
+Abra **Cadastrar minha oficina**. Informe o nome e, se quiser, CNPJ, telefone, endereço e logotipo. Crie contas distintas para o administrador e o mecânico, com e-mails e usuários exclusivos. Confira os dados antes de confirmar. As 24 horas começam na confirmação. O aplicativo avisa quando faltam 3 horas. Entre como administrador e abra o guia no menu do perfil. Use **Sair da conta** para entrar como mecânico e configurar preços, serviços e clientes. O progresso do guia, o histórico de consultas, os custos e os rascunhos ficam no aparelho. Eles não são sincronizados entre celulares.
 
 ### Gestão de licenças
 

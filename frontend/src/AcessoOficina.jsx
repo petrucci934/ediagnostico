@@ -1,3 +1,4 @@
+import { prazoOficina } from "./prazoOficina.js";
 import { useState, useEffect } from "react";
 import CadastroOficina from "./CadastroOficina";
 import { usarSessao } from "./api";
@@ -263,17 +264,31 @@ export default function AcessoOficina({ Aplicativo }) {
     window.scrollTo(0, 0);
     abrir("app");
   };
-  const dias = Math.ceil(u.restante / 86400);
+  const { tempo, avisar } = prazoOficina(u.plano, u.restante);
   const prazo = u.vence_em && (
     <aside className="prazo" role="status">
-      {u.plano === "mensal" ? "Licença" : "Avaliação"} ·{" "}
-      {dias === 1 ? "Último dia" : dias + " dias restantes"} · até{" "}
-      {new Date(u.vence_em).toLocaleDateString("pt-BR")}{" "}
-      {dias <= 3 &&
+      {u.plano === "mensal" ? "Licença" : "Avaliação"} · {tempo} · até{" "}
+      {new Date(u.vence_em).toLocaleString("pt-BR", {
+        dateStyle: "short",
+        timeStyle: "short",
+      })}{" "}
+      {avisar &&
         (conta.suporte ? (
-          <a href={conta.suporte}>Renovar pelo WhatsApp</a>
+          <a
+            href={
+              conta.suporte +
+              "?text=" +
+              encodeURIComponent(
+                "Quero ativar ou renovar a licença da oficina #" + u.oficina_id,
+              )
+            }
+          >
+            {u.plano === "avaliacao"
+              ? "Ativar pelo WhatsApp"
+              : "Renovar pelo WhatsApp"}
+          </a>
         ) : (
-          "Solicite a renovação ao suporte."
+          "Entre em contato com o suporte."
         ))}
     </aside>
   );
