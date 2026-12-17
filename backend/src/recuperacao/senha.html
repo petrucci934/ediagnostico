@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Redefinir senha · E-Diagnóstico</title>
+    <link rel="stylesheet" href="/redefinir-senha.css" />
+    <script defer src="/redefinir-senha.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <svg viewBox="26 34 56 40" width="40" aria-hidden="true">
+          <path
+            fill="currentColor"
+            d="M42 34H80L74 43H36Z M59 45L26 55H47L41 63L82 52H53Z M35 65H77L71 74H29Z"
+          /></svg
+        >E-DIAGNÓSTICO
+      </header>
+      <h1>Redefinir senha</h1>
+      <p id="estado" role="status">
+        Abra o link recebido por e-mail com o JavaScript ativado.
+      </p>
+      <form hidden method="post">
+        <label for="nova">Nova senha</label>
+        <input
+          id="nova"
+          type="password"
+          autocomplete="new-password"
+          required
+          minlength="12"
+          aria-describedby="regra"
+        />
+        <small id="regra">Use pelo menos 12 caracteres.</small>
+        <label for="repetir">Confirme a nova senha</label>
+        <input
+          id="repetir"
+          type="password"
+          autocomplete="new-password"
+          required
+          minlength="12"
+        />
+        <label class="mostrar"
+          ><input type="checkbox" id="mostrar" />Mostrar senhas</label
+        >
+        <p role="alert" id="erro"></p>
+        <button>Salvar nova senha</button>
+      </form>
+    </main>
+  </body>
+</html>

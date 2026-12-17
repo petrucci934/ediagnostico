@@ -163,6 +163,7 @@ registrarRotasBiblioteca({ app, db, autenticarToken, exigirEditor });
 registrarRotasConhecimento({ app, db, autenticarToken, exigirEditor });
 registrarArquivosBiblioteca({ app, db, raiz: raizMateriais(process.env) });
 
+require("./recuperacao")(app);
 registrarRotasRecuperacao({
   app,
   db,

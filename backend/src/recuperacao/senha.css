@@ -1,0 +1,79 @@
+:root {
+  color-scheme: dark;
+  background: #0b1220;
+  color: #eaf0f6;
+  font:
+    16px/1.5 system-ui,
+    sans-serif;
+}
+body {
+  margin: 0;
+}
+main {
+  width: min(440px, 100% - 40px);
+  margin: clamp(36px, 10vh, 100px) auto;
+}
+header,
+.mostrar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+header {
+  font-weight: 750;
+  letter-spacing: 0.07em;
+  color: #b7f36b;
+  margin-bottom: 36px;
+}
+h1 {
+  font-size: clamp(28px, 6vw, 36px);
+  letter-spacing: -0.03em;
+  margin: 0;
+}
+p,
+small {
+  color: #bfd0e2;
+}
+p {
+  margin: 8px 0 22px;
+}
+label {
+  display: block;
+  margin: 18px 0 6px;
+}
+input:not([type="checkbox"]),
+button {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 13px;
+  border-radius: 9px;
+  border: 1px solid #61728a;
+  font: inherit;
+  background: #101e30;
+  color: inherit;
+}
+input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  accent-color: #b7f36b;
+  margin: 0;
+}
+button {
+  cursor: pointer;
+  background: #b7f36b;
+  color: #0b1220;
+  border: 0;
+  font-weight: 700;
+  margin-top: 16px;
+}
+button:disabled {
+  opacity: 0.65;
+}
+:focus-visible {
+  outline: 3px solid #b7f36b;
+  outline-offset: 3px;
+}
+#erro {
+  color: #ffbfbf;
+  margin: 10px 0 0;
+}

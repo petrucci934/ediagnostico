@@ -30,6 +30,7 @@ test('recuperação pública consulta somente administradores ativos e usa link 
   assert.match(api.consultas[0].sql, /perfil = 'admin' AND ativo = TRUE/);
   assert.equal(api.consultas[0].valores[0], 'admin@example.com');
   assert.equal(api.emails.length, 1);
+  assert.match(api.emails[0].text, /redefinir-senha#token=/);
   const token = api.emails[0].text.match(/token=([a-f0-9]{64})/)[1];
   const insert = api.consultas.find(c => c.sql.includes('INSERT INTO password_reset_tokens'));
   assert.equal(insert.valores[1], crypto.createHash('sha256').update(token).digest('hex'));

@@ -3,7 +3,7 @@ import CampoSenha from "./CampoSenha";
 
 export default function RedefinirSenha() {
   const [token] = useState(
-    () => new URLSearchParams(window.location.search).get("token") || "",
+    () => new URLSearchParams(window.location.hash.slice(1) || window.location.search).get("token") || "",
   );
   const [senha, setSenha] = useState("");
   const [confirmacao, setConfirmacao] = useState("");
