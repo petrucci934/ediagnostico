@@ -258,7 +258,7 @@ app.put("/api/auth/credenciais", autenticarToken, async (req, res) => {
   const senhaNova = typeof req.body?.senha === "string" ? req.body.senha : "";
   if (!/^[a-zA-Z0-9._-]{3,80}$/.test(usuarioNovo) || !senhaValida(senhaNova)) {
     return res.status(400).json({
-      erro: "Escolha um usuário de 3 a 80 caracteres (letras, números, ponto, hífen ou sublinhado) e uma senha com pelo menos 12 caracteres e até 72 bytes.",
+      erro: "Escolha um usuário de 3 a 80 caracteres (letras, números, ponto, hífen ou sublinhado) e uma senha com pelo menos 8 caracteres e até 72 bytes.",
     });
   }
   if (
@@ -334,7 +334,7 @@ app.post(
       return res
         .status(400)
         .json({
-          erro: "Informe nome, e-mail e senha com pelo menos 12 caracteres e até 72 bytes.",
+          erro: "Informe nome, e-mail e senha com pelo menos 8 caracteres e até 72 bytes.",
         });
     }
     try {
@@ -378,7 +378,7 @@ app.put(
       return res
         .status(400)
         .json({
-          erro: "Confira nome, e-mail, situação e senha (mínimo de 12 caracteres e máximo de 72 bytes).",
+          erro: "Confira nome, e-mail, situação e senha (mínimo de 8 caracteres e máximo de 72 bytes).",
         });
     }
     try {

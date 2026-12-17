@@ -3,7 +3,7 @@ const bcrypt = require("bcryptjs");
 function senhaValida(senha) {
   return (
     typeof senha === "string" &&
-    Array.from(senha).length >= 12 &&
+    Array.from(senha).length >= 8 &&
     Buffer.byteLength(senha, "utf8") <= 72
   );
 }

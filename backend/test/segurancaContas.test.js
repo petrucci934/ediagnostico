@@ -4,8 +4,8 @@ const bcrypt = require("bcryptjs");
 const { senhaValida, verificarLogin } = require("../src/segurancaContas");
 
 test("Novas senhas respeitam o mínimo e o limite em bytes do bcrypt", () => {
-  assert.equal(senhaValida("a".repeat(11)), false);
-  assert.equal(senhaValida("a".repeat(12)), true);
+  assert.equal(senhaValida("a".repeat(7)), false);
+  assert.equal(senhaValida("a".repeat(8)), true);
   assert.equal(senhaValida("á".repeat(36)), true);
   assert.equal(senhaValida("á".repeat(37)), false);
   assert.equal(senhaValida(null), false);

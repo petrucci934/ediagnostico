@@ -183,7 +183,7 @@ module.exports = function registrarRotasRecuperacao({
 
     if (!senhaValida(senha)) {
       return res.status(400).json({
-        erro: "A nova senha deve ter pelo menos 12 caracteres e até 72 bytes.",
+        erro: "A nova senha deve ter pelo menos 8 caracteres e até 72 bytes.",
       });
     }
 

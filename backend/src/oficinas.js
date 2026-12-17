@@ -84,7 +84,7 @@ function registrarOficinas(app, db, autenticar) {
     }
     if (![admin, mecanico].every(validarConta))
       return res.status(400).json({
-        erro: "Confira as duas contas. Use senhas de pelo menos 12 caracteres e até 72 bytes.",
+        erro: "Confira as duas contas. Use senhas de pelo menos 8 caracteres e até 72 bytes.",
       });
     let client;
     try {

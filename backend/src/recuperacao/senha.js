@@ -34,11 +34,11 @@ form.addEventListener("submit", async (evento) => {
     return;
   }
   if (
-    Array.from(nova.value).length < 12 ||
+    Array.from(nova.value).length < 8 ||
     new TextEncoder().encode(nova.value).length > 72
   ) {
     erro.textContent =
-      "Use pelo menos 12 caracteres e até 72 bytes. Alguns símbolos ocupam mais de um byte.";
+      "Use pelo menos 8 caracteres e até 72 bytes. Alguns símbolos ocupam mais de um byte.";
     return;
   }
   botao.disabled = true;
