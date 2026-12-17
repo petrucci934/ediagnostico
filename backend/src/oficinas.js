@@ -86,6 +86,9 @@ function registrarOficinas(app, db, autenticar) {
       return res.status(400).json({
         erro: "Confira as duas contas. Use senhas de pelo menos 8 caracteres e até 72 bytes.",
       });
+    const aparelho = texto(req.body.aparelho);
+    if (!/^[a-f0-9]{64}$/.test(aparelho))
+      return res.status(400).json({ erro: "Use o aplicativo Android atualizado para cadastrar sua oficina." });
     let client;
     try {
       const contas = [admin, mecanico];
@@ -107,6 +110,26 @@ function registrarOficinas(app, db, autenticar) {
           logo || null,
         ],
       );
+      const email = texto(admin.email).toLowerCase();
+      await client.query(
+        "INSERT INTO avaliacoes VALUES ($1,chave_email_avaliacao($2))",
+        [nova.id, email],
+      );
+      const registro = await client.query(
+        "INSERT INTO aparelhos_avaliacao VALUES (decode($1,'hex'),$2) ON CONFLICT DO NOTHING",
+        [aparelho, nova.id],
+      );
+      const excecao = await client.query(
+        "DELETE FROM excecoes_avaliacao WHERE email=chave_email_avaliacao($1) AND expira_em>now()",
+        [email],
+      );
+      if (!registro.rowCount && !excecao.rowCount) {
+        await client.query("ROLLBACK");
+        return res.status(409).json({
+          erro: "Este celular já iniciou uma avaliação. Entre na sua conta ou peça ao suporte a liberação para outra oficina.",
+          suporte: suporte(),
+        });
+      }
       for (const [i, c] of contas.entries()) {
         await client.query(
           `INSERT INTO usuarios(oficina_id,perfil,nome,email,usuario,senha_hash)
@@ -156,6 +179,17 @@ function registrarOficinas(app, db, autenticar) {
     if (!req.usuario.superAdmin) return res.sendStatus(403);
     next();
   }
+  app.post("/api/licencas/excecoes", autenticar, proprietario, async (req, res) => {
+    const email = texto(req.body?.email);
+    if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+      return res.status(400).json({ erro: "Confira o e-mail do administrador." });
+    await db.query(
+      `INSERT INTO excecoes_avaliacao VALUES (chave_email_avaliacao($1),$2,now()+interval '1 hour')
+       ON CONFLICT (email) DO UPDATE SET expira_em=excluded.expira_em, autorizado_por=excluded.autorizado_por`,
+      [email, req.usuario.id],
+    );
+    res.sendStatus(204);
+  });
   app.get("/api/licencas", autenticar, proprietario, async (_req, res) => {
     const { rows } =
       await db.query(`SELECT o.id,o.nome,o.telefone,o.vence_em,o.plano,o.bloqueada,
