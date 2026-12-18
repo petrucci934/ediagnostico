@@ -19,3 +19,6 @@ frontend/public/videos/*.mp4
 *.backup-*
 *.dump
 *.tar.gz
+
+# Arquivos de recuperação e manifestos locais
+/backups/

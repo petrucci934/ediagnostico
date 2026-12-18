@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kv e conexão · E-Diagnóstico</title>
+<style>
+:root{color-scheme:dark;--bg:#09131f;--panel:#0f1d2c;--line:#304961;--light:#f4f8fc;--muted:#a8c7e4;--lime:#acf65a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--light);font:16px system-ui,sans-serif}
+main{max-width:720px;margin:auto;padding:24px 16px 40px}
+header{display:flex;align-items:center;gap:10px;font-weight:750}
+.logo{display:grid;place-items:center;width:34px;height:34px;border-radius:8px;background:var(--lime);color:var(--bg)}
+p{color:var(--muted);line-height:1.5;margin:8px 0}
+h1{margin:8px 0;font-size:clamp(28px,7vw,44px);line-height:1.1}
+h2{margin:0 0 12px;font-size:19px}
+.page-title{margin:22px 0 18px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.fields,.results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+label{display:grid;align-content:end;gap:7px;color:var(--muted);font-weight:600;font-size:.9rem}
+input,select,button{width:100%;min-height:46px;border:1px solid #50708c;border-radius:9px;padding:9px 10px;background:var(--bg);color:var(--light);font:inherit}
+button{margin-top:16px;background:var(--lime);border-color:var(--lime);color:var(--bg);font-weight:750;cursor:pointer}
+:focus-visible{outline:2px solid var(--lime);outline-offset:3px}
+#results,.notes{margin-top:16px}
+.result{display:grid;align-content:start;gap:5px}
+.result span,.result small{color:var(--muted)}
+.result strong{color:var(--lime);font-size:clamp(22px,6vw,32px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#error{color:#ffb7a7}
+#error:empty{display:none}
+summary{cursor:pointer;font-weight:700}
+@media (min-width:600px){.results{grid-template-columns:repeat(4,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<main>
+  <header><span class="logo" aria-hidden="true">E</span>E-Diagnóstico</header>
+  <div class="page-title">
+    <p>Trilha do Conhecimento · Motores BLDC</p>
+    <h1>Kv, espiras e conexão</h1>
+    <p>Compare como a troca de espiras e de ligação afeta a rotação ideal do motor.</p>
+  </div>
+
+  <form class="panel" id="calculator">
+    <h2>Configuração do enrolamento</h2>
+    <div class="fields">
+      <label>Kv original (rpm/V)
+        <input name="kv" type="text" inputmode="decimal" value="12" required>
+      </label>
+      <label>Tensão (V)
+        <input name="voltage" type="text" inputmode="decimal" value="72" required>
+      </label>
+      <label>Espiras originais
+        <input name="originalTurns" type="number" inputmode="numeric" min="1" step="1" value="4" required>
+      </label>
+      <label>Novas espiras
+        <input name="newTurns" type="number" inputmode="numeric" min="1" step="1" value="5" required>
+      </label>
+      <label>Conexão original
+        <select name="originalConnection"><option value="star">Estrela (Y)</option><option value="delta">Triângulo (Δ)</option></select>
+      </label>
+      <label>Nova conexão
+        <select name="newConnection"><option value="star">Estrela (Y)</option><option value="delta" selected>Triângulo (Δ)</option></select>
+      </label>
+    </div>
+    <button type="submit">Calcular</button>
+    <p id="error" role="alert"></p>
+  </form>
+
+  <section id="results" class="results" aria-label="Resultados da simulação" aria-live="polite" hidden>
+    <div class="panel result"><span>Novo Kv</span><strong id="new-kv"></strong><small>rpm/V</small></div>
+    <div class="panel result"><span>Variação do Kv</span><strong id="kv-change"></strong><small>Em relação ao original</small></div>
+    <div class="panel result"><span>RPM ideal</span><strong id="rpm"></strong><small id="rpm-context"></small></div>
+    <div class="panel result"><span>Variação do Kt ideal</span><strong id="kt-change"></strong><small>Constante de torque</small></div>
+  </section>
+
+  <details class="panel notes">
+    <summary>Como interpretar os resultados</summary>
+    <p>Com a mesma ligação, aumentar o número de espiras reduz o Kv. Com o mesmo enrolamento, a mudança de estrela para triângulo multiplica o Kv ideal por √3. A mudança inversa divide por √3.</p>
+    <p>A estimativa assume o mesmo motor e fluxo magnético. O RPM é ideal, sem carga. A rotação real também depende da carga, da controladora e da tensão disponível.</p>
+  </details>
+</main>
+
+<script>
+const form = document.querySelector('#calculator');
+const results = document.querySelector('#results');
+const error = document.querySelector('#error');
+const format = (number, digits) => number.toLocaleString('pt-BR', {
+  minimumFractionDigits: digits,
+  maximumFractionDigits: digits
+});
+const signedPercent = ratio => (ratio - 1).toLocaleString('pt-BR', {
+  style: 'percent',
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+  signDisplay: 'exceptZero'
+});
+
+function readDecimal(value) {
+  const normalized = value.trim().replace(',', '.');
+  return /^(?:\d+(?:\.\d+)?|\.\d+)$/.test(normalized) ? Number(normalized) : NaN;
+}
+
+function calculate() {
+  const fields = new FormData(form);
+  const kv = readDecimal(fields.get('kv'));
+  const voltage = readDecimal(fields.get('voltage'));
+  const originalTurns = Number(fields.get('originalTurns'));
+  const newTurns = Number(fields.get('newTurns'));
+  const valid = [kv, voltage].every(value => Number.isFinite(value) && value > 0)
+    && [originalTurns, newTurns].every(value => Number.isSafeInteger(value) && value > 0);
+  if (!valid) {
+    results.hidden = true;
+    error.textContent = 'Informe Kv e tensão positivos e quantidades inteiras de espiras maiores que zero.';
+    return;
+  }
+
+  const connectionFactor = {star: 1, delta: Math.sqrt(3)};
+  const ratio = (originalTurns / newTurns)
+    * (connectionFactor[fields.get('newConnection')] / connectionFactor[fields.get('originalConnection')]);
+  const newKv = kv * ratio;
+  const rpm = newKv * voltage;
+  if (![newKv, rpm].every(value => Number.isFinite(value) && value > 0)) {
+    results.hidden = true;
+    error.textContent = 'Os valores informados ultrapassam a faixa de cálculo.';
+    return;
+  }
+
+  error.textContent = '';
+  document.querySelector('#new-kv').textContent = format(newKv, 2);
+  document.querySelector('#kv-change').textContent = signedPercent(ratio);
+  document.querySelector('#rpm').textContent = format(rpm, 0);
+  document.querySelector('#rpm-context').textContent = 'Sem carga a ' + format(voltage, 0) + ' V';
+  document.querySelector('#kt-change').textContent = signedPercent(1 / ratio);
+  results.hidden = false;
+}
+
+form.addEventListener('submit', event => {
+  event.preventDefault();
+  calculate();
+});
+form.addEventListener('input', () => {
+  results.hidden = true;
+  error.textContent = '';
+});
+calculate();
+</script>
+</body>
+</html>

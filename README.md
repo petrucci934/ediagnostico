@@ -180,3 +180,55 @@ O servidor exige conexão e valida o prazo em cada consulta protegida. A avalia�
 Em bases existentes com oficinas, aplique `backend/migrations/20261216_seguranca_contas.sql` uma única vez antes de atualizar a API. O esquema para instalações novas já inclui essa alteração. Sessões e links de redefinição emitidos antes da atualização deixam de valer. As senhas existentes permanecem válidas.
 
 Cada conta tem cinco tentativas em uma janela de cinco minutos a partir da primeira tentativa. O login bem-sucedido zera o contador. O limite é compartilhado entre usuário e e-mail. Sessões do proprietário duram uma hora e as demais duram oito horas. Mudanças na senha, login, e-mail, perfil, oficina ou situação da conta invalidam as sessões e links de recuperação anteriores. Senhas novas devem ter pelo menos 12 caracteres e no máximo 72 bytes em UTF-8.
+
+## Cópias e recuperação da oficina
+
+O PostgreSQL de produção contém contas, oficinas, licenças, avaliações, clientes, atendimentos, catálogo e referências da biblioteca. A migração de 17/12/2026 é `backend/migrations/20261217_avaliacoes.sql`. Aplique-a uma única vez em bases que já receberam as migrações de 16/12. Para instalações novas, use o esquema completo.
+
+O histórico de diagnósticos salvo no aparelho, os rascunhos de orçamento, a configuração da precificação e os serviços exclusivamente locais ficam fora da cópia do banco. Limpar o armazenamento ou desinstalar o app pode apagá-los. Os vídeos e imagens também ficam fora do PostgreSQL.
+
+### Materiais locais
+
+Na raiz do projeto, execute `bash scripts/backup-materiais.sh`. O script compara os arquivos com os originais e deixa o arquivo e a soma SHA-256 em uma pasta exclusiva dentro de `backups/`. Guarde ambos em outro disco protegido. Uma cópia no mesmo disco não protege contra perda do equipamento. Arquivos parciais ou sem verificação concluída não servem como confirmação de backup.
+
+Para recuperar, abra a pasta da cópia e execute os comandos abaixo. O destino é uma pasta nova, sem substituir arquivos da aplicação.
+
+```bash
+sha256sum -c SHA256SUMS && destino=$(mktemp -d) &&
+  tar -xf materiais.tar -C "$destino" && printf 'Recuperado em %s\n' "$destino"
+```
+
+Confira os arquivos antes de republicar. Se o servidor usar outro diretório de mídia, faça uma cópia desse diretório separadamente.
+
+### PostgreSQL
+
+Execute `bash scripts/testar-recuperacao.sh` com PostgreSQL instalado para testar o esquema atual em um servidor temporário sem rede. O teste compara os dados fictícios depois de exportar e restaurar. Ele não acessa o Neon nem comprova a integridade de uma cópia real.
+
+Para um incidente no Neon, anote o horário e o fuso, interrompa as gravações e abra Backup & Restore na base de produção. Confira o intervalo disponível e use Preview data antes de qualquer restauração. Prefira validar em uma base separada. Confira as contagens por oficina, os vencimentos e bloqueios e os registros de avaliações e exceções. Uma cópia anterior à etapa 3 não inclui os aparelhos registrados depois dela. Reconciliar esses registros e as alterações posteriores antes de reabrir o cadastro evita avaliações duplicadas e perda de licenças pagas. Preserve a base atual até concluir a conferência.
+
+Nunca importe um arquivo vazio ou use o nome do arquivo como prova da origem. O script `copiar-neon.js` exporta o banco local para migração. Não o use para obter uma cópia atual da produção.
+
+## Testes de comercialização
+
+Execute `bash scripts/testar-comercializacao.sh` como usuário comum com Node.js, dependências do backend, OpenSSL e PostgreSQL local (incluindo pg_config e initdb). O script inicia a API em uma porta local aleatória e cria um banco isolado em /tmp. Ele verifica cadastro, avaliação de 24 horas, exceções por aparelho, isolamento entre oficinas, expiração, renovação, suspensão e revogação de sessões. O banco é desligado ao final e os arquivos temporários ficam em /tmp para diagnóstico.
+
+Na próxima versão de teste para Android, valide a abertura de um PDF no navegador externo e o retorno à oficina após renovar uma licença vencida com o aplicativo aberto. Teste o bloqueio por versão em ambiente isolado, sem elevar a versão mínima em produção.
+
+## Acesso do cliente após um serviço
+
+Aplique `backend/migrations/20261218_portal_cliente.sql` uma vez na base já existente antes de publicar a API. Para uma base nova, a alteração está incluída em `backend/schema.sql`. A migração não cria acessos para clientes antigos.
+
+1. Na aba WhatsApp da administração, salve o número da oficina com DDD. Sem esse número, os botões de contato ficam indisponíveis.
+2. Em Clientes, o administrador ou o mecânico confere o cadastro e toca em **Liberar acesso**. Registre apenas o serviço concluído e as informações que o cliente pode ler. A data mostrada é a do registro.
+3. Confira a identidade do cliente e entregue o usuário e a senha temporária em particular. A senha só aparece uma vez. O cliente usa a entrada normal, cria a própria senha e entra novamente.
+4. Em **Gerenciar acesso**, registre os próximos serviços, gere outra senha ou suspenda o acesso. Suspender preserva o histórico. Excluir o cadastro na administração apaga também o histórico e a conta vinculada. Nunca reutilize o cadastro para outra pessoa.
+5. No celular do cliente, confira o veículo, o histórico, a tabela e as revisões. Os preços salvos no catálogo prevalecem sobre as referências. Cálculos locais de precificação não são enviados ao cliente. Confira se os dois atalhos abrem uma conversa com a oficina correta. A mensagem só é enviada pelo próprio cliente no WhatsApp.
+
+## Contato direto por serviço
+
+Depois da migração do portal, aplique `backend/migrations/20261218_contato_mecanico.sql` antes de atualizar a API. Em uma base nova, use o schema completo. Os contatos começam desativados. A migração associa serviços anteriores apenas quando quem registrou é um mecânico da própria oficina.
+
+- O administrador pode cadastrar o número em **Mecânicos → WhatsApp profissional**. A troca pelo administrador cancela a autorização do número anterior.
+- Na própria conta, o mecânico abre **Cadastros da oficina → WhatsApp profissional**, confere o número com DDD, marca ou desmarca a autorização e salva.
+- Ao lançar o serviço, o administrador seleciona o responsável ou mantém o atendimento com a oficina. Na conta do mecânico, o vínculo é automático.
+- O cliente usa **Meus serviços** para tirar dúvidas sobre cada atendimento. Se o contato estiver indisponível, pode usar o WhatsApp da oficina, quando configurado. **Solicitar orçamento** usa exclusivamente o número comercial. Desativar o contato não apaga conversas ou números já salvos no WhatsApp.

@@ -1,5 +1,6 @@
+import LiberarCliente, { WhatsAppCliente, ContatoMecanico } from "./LiberarCliente";
 import { comportamentoRolagem } from "./preferenciasInterface.js";
-import { filtrarPorInicioNome } from "./buscaCadastros";
+import { filtrarPorNome } from "./buscaCadastros";
 import { useCallback, useEffect, useState } from "react";
 import CampoSenha from "./CampoSenha";
 
@@ -7,14 +8,14 @@ const clienteVazio = { nome: "", telefone: "", email: "", veiculo: "" };
 const mecanicoVazio = { usuario:"", nome: "", email: "", senha: "", ativo: true };
 const contatoWhatsAppVazio = { nome: "", telefone: "" };
 
-function Administrador({ token }) {
+function Administrador({ token, abrirMecanico }) {
   const [aba, setAba] = useState("mecanicos");
   const [mecanicos, setMecanicos] = useState([]);
   const [buscaMecanico, setBuscaMecanico] = useState("");
-  const mecanicosFiltrados = filtrarPorInicioNome(mecanicos, buscaMecanico);
+  const mecanicosFiltrados = filtrarPorNome(mecanicos, buscaMecanico);
   const [clientes, setClientes] = useState([]);
   const [buscaCliente, setBuscaCliente] = useState("");
-  const clientesFiltrados = filtrarPorInicioNome(clientes, buscaCliente);
+  const clientesFiltrados = filtrarPorNome(clientes, buscaCliente);
   const [contatosWhatsApp, setContatosWhatsApp] = useState([]);
   const [formWhatsApp, setFormWhatsApp] = useState(contatoWhatsAppVazio);
   const [formMecanico, setFormMecanico] = useState(mecanicoVazio);
@@ -167,7 +168,7 @@ function Administrador({ token }) {
   }
 
   async function excluirCliente(cliente) {
-    if (!window.confirm(`Excluir o cadastro de ${cliente.nome}?`)) return;
+    if (!window.confirm(`Excluir o cadastro, o acesso e o histórico de ${cliente.nome}? Esta ação não pode ser desfeita.`)) return;
     setErro("");
     try {
       await requisicao(`/api/admin/clientes/${cliente.id}`, {
@@ -205,6 +206,11 @@ function Administrador({ token }) {
       <span className="etiqueta">ADMINISTRAÇÃO</span>
       <h1>Gerenciar cadastros</h1>
       <p>Administre as contas dos mecânicos e os cadastros de clientes.</p>
+      {abrirMecanico && (
+        <button type="button" className="atalho-mecanico" onClick={abrirMecanico}>
+          Abrir área do mecânico
+        </button>
+      )}
       <div
         className="cadastros-abas"
         role="tablist"
@@ -289,7 +295,7 @@ function Administrador({ token }) {
               <CampoSenha
                 id="senha-mecanico"
                 required={!mecanicoEditando}
-                minLength={12}
+                minLength={8}
                 autoComplete="new-password"
                 value={formMecanico.senha}
                 onChange={(e) =>
@@ -298,7 +304,7 @@ function Administrador({ token }) {
                 placeholder={
                   mecanicoEditando
                     ? "Deixe vazio para manter a senha"
-                    : "Mínimo de 12 caracteres"
+                    : "Mínimo de 8 caracteres"
                 }
               />
             </div>
@@ -343,7 +349,7 @@ function Administrador({ token }) {
                 type="search"
                 value={buscaMecanico}
                 onChange={(e) => setBuscaMecanico(e.target.value)}
-                placeholder="Digite o início do nome"
+                placeholder="Digite nome ou sobrenome"
               />
             </label>
             <p role="status">
@@ -354,6 +360,8 @@ function Administrador({ token }) {
                 <article className="cadastro-registro" key={mecanico.id}>
                   <div>
                     <h3>{mecanico.nome}</h3>
+                    <ContatoMecanico id={mecanico.id} />
+                    {mecanico.usuario && <p>Usuário para entrar: {mecanico.usuario}</p>}
                     <p>
                       {mecanico.email} ·{" "}
                       {mecanico.ativo ? "Ativo" : "Desativado"}
@@ -396,7 +404,7 @@ function Administrador({ token }) {
             ) : (
               <p className="cadastro-vazio">
                 {buscaMecanico.trim()
-                  ? "Nenhum mecânico começa com as letras informadas."
+                  ? "Nenhum mecânico encontrado com esse nome."
                   : "Nenhuma conta de mecânico cadastrada."}
               </p>
             )}
@@ -472,7 +480,7 @@ function Administrador({ token }) {
                 type="search"
                 value={buscaCliente}
                 onChange={(e) => setBuscaCliente(e.target.value)}
-                placeholder="Digite o início do nome"
+                placeholder="Digite nome ou sobrenome"
               />
             </label>
             <p role="status">{clientesFiltrados.length} clientes encontrados</p>
@@ -488,6 +496,7 @@ function Administrador({ token }) {
                     </p>
                   </div>
                   <div className="cadastro-acoes">
+                    <LiberarCliente cliente={cliente} />
                     <button
                       type="button"
                       className="secundario"
@@ -517,7 +526,7 @@ function Administrador({ token }) {
             ) : (
               <p className="cadastro-vazio">
                 {buscaCliente.trim()
-                  ? "Nenhum cliente começa com as letras informadas."
+                  ? "Nenhum cliente encontrado com esse nome."
                   : "Ainda não há clientes cadastrados."}
               </p>
             )}
@@ -525,6 +534,7 @@ function Administrador({ token }) {
         </>
       ) : (
         <>
+          <WhatsAppCliente />
           <form
             className="cadastro-formulario"
             onSubmit={salvarContatoWhatsApp}

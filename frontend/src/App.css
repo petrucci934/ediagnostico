@@ -9318,3 +9318,81 @@ textarea {
     height: 44px;
   }
 }
+
+.admin-oficina .atalho-mecanico {
+  margin: 16px 0 0;
+  padding: 12px 18px;
+  min-height: 46px;
+  background: #59e2c5;
+  color: #08242a;
+  border: 0;
+  border-radius: 10px;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.precos-cliente {
+  margin: 20px 0;
+  padding: 18px 16px;
+  text-align: left;
+  background: #0c1828;
+  border: 1px solid #28435d;
+  border-radius: 16px;
+}
+.precos-cliente h2 { margin: 0; color: #f4f8ff; font-size: 1.2rem; }
+.precos-cliente dl { margin: 12px 0 0; }
+.precos-cliente dl > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  padding: 14px 0;
+  border-top: 1px solid #28435d;
+}
+.precos-cliente dl > div:last-child { padding-bottom: 0; }
+.precos-cliente dt { flex: 1 1 45%; min-width: 0; overflow-wrap: anywhere; color: #f4f8ff; }
+.precos-cliente small { display: block; margin-top: 4px; color: #b6cde5; }
+.precos-cliente dd { margin: 0; color: #b6ff36; font-weight: 700; font-variant-numeric: tabular-nums; }
+.precos-cliente button { min-height: 44px; padding: 10px 16px; background: #b6ff36; color: #102018; border: none; border-radius: 10px; font-weight: 700; }
+.precos-cliente > small { margin-top: 6px; overflow-wrap: anywhere; }
+.precos-cliente > p { margin: 14px 0; color: #e0eefa; line-height: 1.5; }
+
+.editor-referencias { margin: 16px 0; text-align: left; min-width: 0; }
+.editor-referencias summary {
+  border-radius: 10px;
+  padding: 14px;
+  cursor: pointer;
+  background: #16283c;
+  color: #b6ff36;
+  font-weight: 700;
+}
+.editor-referencias select { width: 100%; min-width: 0; text-overflow: ellipsis; }
+.editor-referencias label, .editor-referencias form { min-width: 0; }
+.editor-referencias p { color: #d6e7fa; margin: 0; line-height: 1.5; }
+.editor-referencias .cadastro-formulario { padding-top: 16px; grid-template-columns: minmax(0, 1fr); }
+.editor-referencias button { min-height: 46px; background: #b6ff36; color: #102018; font-weight: 700; border: 0; border-radius: 10px; }
+.atalhos-precos { display: flex; margin-top: 14px; gap: 8px; }
+.atalhos-precos a {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  min-height: 46px;
+  padding: 8px;
+  border-radius: 10px;
+  border: 1px solid #456680;
+  color: #b6ff36;
+  text-align: center;
+  text-decoration: none;
+  font-weight: 600;
+}
+#plano-revisoes, #servicos-individuais { scroll-margin-top: 16px; }
+
+.pedido-modelo { margin: 12px 0; color: #e1ebf6; text-align: left; line-height: 1.5; min-width: 0; }
+.pedido-modelo summary, .pedido-modelo > strong { color: #b6ff36; font-size: 1rem; font-weight: 700; }
+.pedido-modelo summary { cursor: pointer; padding: 10px 0; }
+.pedido-modelo label { display: grid; gap: 8px; margin-top: 10px; }
+.pedido-modelo input { width: 100%; min-width: 0; min-height: 46px; padding: 10px; background: #0b1320; color: #fff; border: 1px solid #54718b; border-radius: 10px; }
+.pedido-modelo p { color: #d6e7fa; font-size: 0.95rem; margin: 10px 0; }
+.pedido-modelo a { display: inline-block; padding: 12px 16px; background: #b6ff36; color: #102018; font-weight: 700; text-decoration: none; border-radius: 10px; }

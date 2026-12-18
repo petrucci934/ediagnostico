@@ -1,5 +1,11 @@
 apply plugin: 'com.android.application'
 
+def configuracao = new groovy.json.JsonSlurper().parse(file("src/main/assets/capacitor.config.json"))
+def identificador = configuracao.android.appendUserAgent
+if (!(identificador ==~ /EDiagnostico\/[1-9][0-9]{0,8}/)) {
+    throw new GradleException("Confira o código da versão e execute npm run build:android.")
+}
+
 android {
     namespace = "br.com.ediagnostico.app"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -7,8 +13,8 @@ android {
         applicationId "br.com.ediagnostico.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode identificador.split("/")[1].toInteger()
+        versionName "1.4"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -18,8 +24,10 @@ android {
     }
     buildTypes {
         release {
-            minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            debuggable false
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
 }

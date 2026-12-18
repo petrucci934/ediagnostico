@@ -1,3 +1,7 @@
+import PortalCliente from "./PortalCliente";
+import Mensalidade from "./Mensalidade";
+import { reais, pedidoLicenca } from "./mensalidade";
+import { ControleVersao, AtualizacaoObrigatoria } from "./VersaoApk";
 import { prazoOficina } from "./prazoOficina.js";
 import { useState, useEffect } from "react";
 import CadastroOficina from "./CadastroOficina";
@@ -21,6 +25,8 @@ const passos = [
   "No menu de perfil, saia da conta. Entre com o usuário e a senha do mecânico.",
   "Em Precificação de Serviços, preencha horários, despesas e produtividade. Confirme os custos antes de definir seus preços.",
   "Em Cadastros da oficina, adicione clientes, peças e serviços.",
+  "Em WhatsApp, o administrador define o contato da oficina. Após o serviço, abra Clientes, toque em Liberar acesso e entregue os dados temporários ao cliente.",
+  "Em Cadastros da oficina, abra WhatsApp profissional para autorizar o contato direto dos seus clientes. Orçamentos continuam no WhatsApp da oficina.",
   "Em Diagnóstico, escolha o fabricante e o modelo e consulte o código de falha.",
   "Em Orçamento, selecione o cliente, adicione os serviços e confira o total antes de compartilhar.",
 ];
@@ -52,7 +58,9 @@ function Guia({ usuario, fechar }) {
               localStorage.setItem(id, valor);
             }}
           />
-          {texto}
+          {i === 1 && usuario.superAdmin
+            ? "No menu Administrador, toque em Abrir área do mecânico. Para voltar, toque em Mecânico e depois em Voltar à administração."
+            : texto}
         </label>
       ))}
       <button
@@ -68,10 +76,32 @@ function Guia({ usuario, fechar }) {
   );
 }
 
-function Licencas({ fechar }) {
+function Licencas({ fechar, mensalidade, atualizar }) {
   const [itens, listar] = useState([]);
   const [erro, avisar] = useState("");
   const [ocupado, aguardar] = useState(false);
+  const [email, definirEmail] = useState("");
+  const [mensagem, informar] = useState("");
+  async function liberar(evento) {
+    evento.preventDefault();
+    if (ocupado || !confirm("Autorizar uma avaliação para " + email + "?")) return;
+    aguardar(true);
+    informar("");
+    try {
+      const r = await fetch("/api/licencas/excecoes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      if (!r.ok) throw Error();
+      informar("Liberação para " + email + " válida por uma hora. Peça ao administrador que confirme o cadastro.");
+      definirEmail("");
+    } catch {
+      informar("Não foi possível liberar. Confira o e-mail e tente novamente.");
+    } finally {
+      aguardar(false);
+    }
+  }
   async function carregar() {
     const r = await fetch("/api/licencas");
     if (!r.ok) throw Error();
@@ -104,10 +134,24 @@ function Licencas({ fechar }) {
     <main className="entrada">
       <button onClick={fechar}>Voltar à oficina</button>
       <h1>Licenças</h1>
+      <Mensalidade valor={mensalidade} atualizar={atualizar} />
+      <ControleVersao />
       <p>
         Renove após conferir o Pix. A renovação também libera o acesso suspenso.
       </p>
       {erro && <p role="alert">{erro}</p>}
+      <details>
+        <summary>Liberar avaliação em celular compartilhado</summary>
+        <form onSubmit={liberar}>
+          <p>Autorize um cadastro em até uma hora. As 24 horas começam quando a nova oficina concluir o cadastro.</p>
+          <label>E-mail do novo administrador
+            <input type="email" required maxLength={254} value={email} disabled={ocupado}
+              onChange={(e) => { definirEmail(e.target.value); informar(""); }} />
+          </label>
+          <button disabled={ocupado}>Liberar uma avaliação</button>
+          {mensagem && <p role="status">{mensagem}</p>}
+        </form>
+      </details>
       {itens.length === 0 && !erro && <p>Nenhuma oficina na lista.</p>}
       {itens.map((o) => (
         <article key={o.id}>
@@ -128,7 +172,7 @@ function Licencas({ fechar }) {
             · {new Date(o.vence_em).toLocaleString("pt-BR")}
           </strong>
           {Object.entries({
-            renovar: "Renovar por 1 mês",
+            renovar: "Renovar por 1 mês · " + reais(mensalidade),
             prorrogar: "Acrescentar 1 dia",
             ...(o.bloqueada
               ? { desbloquear: "Remover suspensão" }
@@ -151,12 +195,25 @@ function Licencas({ fechar }) {
 export default function AcessoOficina({ Aplicativo }) {
   const [token] = useState(() => localStorage.getItem(chave));
   const [conta, definir] = useState(null);
+  const [atualizacao, exigirAtualizacao] = useState(null);
+  useEffect(() => {
+    const bloquearVersao = e => exigirAtualizacao(e.detail);
+    window.addEventListener("atualizacao-apk", bloquearVersao);
+    const controle = new AbortController();
+    if (!token) fetch("/api/versao", { signal: controle.signal, cache: "no-store" }).catch(() => {});
+    return () => {
+      controle.abort();
+      window.removeEventListener("atualizacao-apk", bloquearVersao);
+    };
+  }, [token]);
   const [bloqueio, bloquear] = useState(null);
+  const [modoMecanico, alternar] = useState(false);
   const [painel, abrir] = useState(null);
   const [falha, falhar] = useState(false);
   useEffect(() => {
     if (!token) return;
     let inicial = true;
+    let vencimento;
     let cancelado = false,
       timer,
       processando = false;
@@ -182,10 +239,18 @@ export default function AcessoOficina({ Aplicativo }) {
         if (r.status === 401) return sair();
         const dados = await r.json();
         if (cancelado) return;
-        if (r.status === 402) return bloquear(dados);
+        if (r.status === 402) {
+          bloquear(dados);
+          timer = setTimeout(verificar, 60000);
+          return;
+        }
         if (!r.ok) throw Error();
         const u = dados.usuario;
-        if (inicial) usarSessao({ ...dados, token });
+        // A permissão para a biblioteca expira junto com a licença anterior.
+        if (inicial || u.vence_em !== vencimento) usarSessao({ ...dados, token });
+        vencimento = u.vence_em;
+        bloquear(null);
+        falhar(false);
         inicial = false;
         definir((anterior) =>
           anterior
@@ -205,12 +270,19 @@ export default function AcessoOficina({ Aplicativo }) {
           Math.min(60000, Math.max(100, (u.restante ?? 60) * 1000)),
         );
       } catch {
-        if (!cancelado) falhar(true);
+        if (!cancelado) {
+          falhar(true);
+          timer = setTimeout(verificar, 60000);
+        }
       } finally {
         processando = false;
       }
     }
+    function aoRetornar() {
+      if (document.visibilityState === "visible") verificar();
+    }
     verificar();
+    document.addEventListener("visibilitychange", aoRetornar);
     window.addEventListener("focus", verificar);
     window.addEventListener("storage", trocar);
     window.addEventListener(EVENTO_SESSAO_ENCERRADA, sair);
@@ -218,12 +290,15 @@ export default function AcessoOficina({ Aplicativo }) {
     return () => {
       cancelado = true;
       clearTimeout(timer);
+      document.removeEventListener("visibilitychange", aoRetornar);
       window.removeEventListener("focus", verificar);
       window.removeEventListener("storage", trocar);
       window.removeEventListener(EVENTO_SESSAO_ENCERRADA, sair);
       window.removeEventListener("oficina-bloqueada", negar);
     };
   }, [token]);
+  if (atualizacao) return <AtualizacaoObrigatoria dados={atualizacao} />;
+  if (bloqueio?.cliente) return <main className="entrada"><p>{bloqueio.erro}</p><button onClick={sair}>Voltar ao login</button></main>;
   if (bloqueio)
     return (
       <main className="entrada">
@@ -232,6 +307,7 @@ export default function AcessoOficina({ Aplicativo }) {
           Os dados da oficina #{bloqueio.oficina} estão preservados. Fale com o
           responsável pelo E-Diagnóstico para ativar a licença via Pix.
         </p>
+        <strong>{reais(bloqueio.mensalidade)} por mês por oficina</strong>
         {bloqueio.suporte && (
           <a
             className="principal-acesso"
@@ -239,12 +315,15 @@ export default function AcessoOficina({ Aplicativo }) {
               bloqueio.suporte +
               "?text=" +
               encodeURIComponent(
-                "Quero ativar a licença da oficina #" + bloqueio.oficina,
+                pedidoLicenca(bloqueio.oficina, bloqueio.mensalidade),
               )
             }
           >
             Ativar pelo WhatsApp
           </a>
+        )}
+        {token && (
+          <button onClick={() => location.reload()}>Verificar liberação</button>
         )}
         <button onClick={sair}>Voltar ao login</button>
       </main>
@@ -260,6 +339,14 @@ export default function AcessoOficina({ Aplicativo }) {
     );
   if (!conta) return <main className="entrada">Verificando acesso…</main>;
   const u = conta.usuario;
+  if (u.perfil === "cliente") return <PortalCliente usuario={u} sair={sair} />;
+  const podeAlternar = u.superAdmin === true && u.perfil === "admin" && !u.deve_trocar_credenciais;
+  // Somente a interface muda. A sessão e a identidade da oficina permanecem as mesmas.
+  const emOficina = podeAlternar && modoMecanico;
+  function trocarArea() {
+    alternar(!emOficina);
+    window.scrollTo(0, 0);
+  }
   const fechar = () => {
     window.scrollTo(0, 0);
     abrir("app");
@@ -272,6 +359,7 @@ export default function AcessoOficina({ Aplicativo }) {
         dateStyle: "short",
         timeStyle: "short",
       })}{" "}
+      · {reais(u.mensalidade)}/mês{" "}
       {avisar &&
         (conta.suporte ? (
           <a
@@ -279,7 +367,7 @@ export default function AcessoOficina({ Aplicativo }) {
               conta.suporte +
               "?text=" +
               encodeURIComponent(
-                "Quero ativar ou renovar a licença da oficina #" + u.oficina_id,
+                pedidoLicenca(u.oficina_id, u.mensalidade),
               )
             }
           >
@@ -298,11 +386,15 @@ export default function AcessoOficina({ Aplicativo }) {
       {painel === "guia" ? (
         <Guia usuario={u} fechar={fechar} />
       ) : painel === "licencas" && u.superAdmin ? (
-        <Licencas fechar={fechar} />
+        <Licencas fechar={fechar} mensalidade={u.mensalidade}
+          atualizar={mensalidade => definir(c => ({ ...c, usuario: { ...c.usuario, mensalidade } }))} />
       ) : (
         <Aplicativo
           prazo={prazo}
-          usuarioLogado={u}
+          suporte={conta.suporte}
+          key={emOficina ? "oficina" : "padrao"}
+          trocarArea={podeAlternar ? trocarArea : undefined}
+          usuarioLogado={emOficina ? { ...u, perfil: "mecanico" } : u}
           token={token}
           sair={sair}
           abrirGuia={() => abrir("guia")}

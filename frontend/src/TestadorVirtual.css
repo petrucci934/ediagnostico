@@ -1,12 +1,12 @@
 /* The approved bench composition owns this tool's layout. */
-.pagina .tc-pagina:has(> .tv-bancada) {
+.pagina .tc-pagina:has(> :is(.tv-bancada, .fe-oficina)) {
   width: min(1504px, calc(100% - 32px));
   padding: 0;
   border: 0;
   border-radius: 0;
   background: #07101c;
 }
-.pagina .tc-pagina:has(> .tv-bancada) > :is(h1, .tc-titulo-ferramenta) {
+.pagina .tc-pagina:has(> :is(.tv-bancada, .fe-oficina)) > :is(h1, .tc-titulo-ferramenta) {
   position: static;
   width: auto;
   height: auto;
@@ -21,6 +21,9 @@
   line-height: 1.15;
   font-weight: 800;
   text-align: left;
+}
+.pagina .tc-pagina:has(> .fe-oficina) > .tc-titulo-ferramenta:focus {
+  outline: none;
 }
 .tv-preview-marca {
   display: flex;
@@ -51,10 +54,11 @@
 .tv-bancada *::after {
   box-sizing: border-box;
 }
-.pagina .tv-bancada :is(button, input) {
+.pagina .tv-bancada :is(button, input),
+.pagina .tv-abas button {
   font: inherit;
 }
-.pagina .tv-bancada button {
+.pagina :is(.tv-bancada, .tv-abas) button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -71,7 +75,8 @@
   opacity: 0.72;
   cursor: default;
 }
-.pagina .tv-bancada :is(button, input, summary):focus-visible {
+.pagina .tv-bancada :is(button, input, summary):focus-visible,
+.pagina .tv-abas button:focus-visible {
   outline: 3px solid #c7ff00;
   outline-offset: 4px;
 }
@@ -394,7 +399,7 @@
   }
 }
 @media (max-width: 700px) {
-  .pagina .tc-pagina:has(> .tv-bancada) {
+  .pagina .tc-pagina:has(> :is(.tv-bancada, .fe-oficina)) {
     width: calc(100% - 20px);
   }
   .tv-preview-marca {

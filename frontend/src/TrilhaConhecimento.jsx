@@ -14,6 +14,7 @@ import CalculadoraBateria from "./CalculadoraBateria";
 import MontePack from "./MontePack";
 import TestadorVirtual from "./TestadorVirtual";
 import BancadaControladora from "./BancadaControladora";
+import { CalculadoraEletrica, CalculadoraMotorBldc } from "./FerramentasEletricas";
 
 const apresentacao = {
   eletrica: { Icone: Zap, cor: "amarela" },
@@ -222,37 +223,58 @@ export function CardTrilhaConhecimento({ onAbrir }) {
   );
 }
 
+const ferramentas = [
+  {
+    id: "calculadora",
+    Componente: CalculadoraBateria,
+    titulo: "Calculadora de bateria",
+    descricao: "Compare tensão, capacidade e autonomia estimada.",
+    acao: "Abrir calculadora",
+    imagem: "/images/trilha/calculadora.webp",
+  },
+  {
+    id: "pack",
+    Componente: MontePack,
+    titulo: "Monte seu pack",
+    descricao: "Entenda série, paralelo, conexões de níquel e a função da BMS.",
+    acao: "Explorar pack",
+    imagem: "/images/trilha/pack-celulas-v2.webp",
+  },
+  {
+    id: "bancada",
+    Componente: BancadaControladora,
+    titulo: "Bancada da Controladora",
+    descricao: "Pratique medições e compare suas leituras.",
+    acao: "Abrir bancada",
+    imagem: "/images/trilha/bancada.webp",
+  },
+  {
+    id: "testador",
+    Componente: TestadorVirtual,
+    titulo: "Testador virtual de motor e controladora",
+    descricao: "Pratique testes de motor, controladora, acelerador e freio.",
+    acao: "Abrir testador",
+    imagem: "/images/trilha/testador-virtual-bancada.webp",
+  },
+  {
+    id: "eletrica",
+    Componente: CalculadoraEletrica,
+    titulo: "Calculadora elétrica",
+    descricao: "Identifique resistores e calcule tensão, corrente, potência e capacidade.",
+    acao: "Abrir calculadora",
+    imagem: "/images/trilha/calculadora-eletrica-multimetro.webp",
+  },
+  {
+    id: "bldc",
+    Componente: CalculadoraMotorBldc,
+    titulo: "Motores BLDC",
+    descricao: "Compare bitolas AWG, ajuste espiras e simule o Kv em estrela ou triângulo.",
+    acao: "Simular enrolamento",
+    imagem: "/images/trilha/motor-bldc-estator.webp",
+  },
+];
+
 function CardsFerramentas({ onAbrir }) {
-  const ferramentas = [
-    {
-      id: "calculadora",
-      titulo: "Calculadora de bateria",
-      descricao: "Compare tensão, capacidade e autonomia estimada.",
-      acao: "Abrir calculadora",
-      imagem: "/images/trilha/calculadora.webp",
-    },
-    {
-      id: "pack",
-      titulo: "Monte seu pack",
-      descricao: "Entenda série, paralelo, conexões de níquel e a função da BMS.",
-      acao: "Explorar pack",
-      imagem: "/images/trilha/pack-celulas-v2.webp",
-    },
-    {
-      id: "bancada",
-      titulo: "Bancada da Controladora",
-      descricao: "Pratique medições e compare suas leituras.",
-      acao: "Abrir bancada",
-      imagem: "/images/trilha/bancada.webp",
-    },
-    {
-      id: "testador",
-      titulo: "Testador virtual de motor e controladora",
-      descricao: "Pratique testes de motor, controladora, acelerador e freio.",
-      acao: "Abrir testador",
-      imagem: "/images/testador/cena-aparelho-original.webp",
-    },
-  ];
   return (
     <section className="tc-ferramentas" aria-labelledby="tc-ferramentas-titulo">
       <h2 id="tc-ferramentas-titulo" className="tc-titulo-secao">
@@ -269,7 +291,29 @@ function CardsFerramentas({ onAbrir }) {
             aria-labelledby={`tc-ferramenta-${item.id}-titulo`}
           >
             <span className="tc-ferramenta-miniatura" aria-hidden="true">
-              <img src={item.imagem} alt="" width="720" height="480" decoding="async" />
+              <img
+                src={item.imagem}
+                alt=""
+                width={item.id === "eletrica" ? 640 : 720}
+                height={item.id === "eletrica" ? 640 : 480}
+                decoding="async"
+              />
+              {item.id === "bldc" && (
+                <span className="tc-ligacoes-bldc">
+                  <span>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                      <path d="M12 12V4m0 8-7 5m7-5 7 5" />
+                    </svg>
+                    Estrela
+                  </span>
+                  <span>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+                      <path d="M12 4 21 19H3Z" />
+                    </svg>
+                    Triângulo
+                  </span>
+                </span>
+              )}
             </span>
             <span className="tc-ferramenta-descricao">
               <strong id={`tc-ferramenta-${item.id}-titulo`}>{item.titulo}</strong>
@@ -290,6 +334,8 @@ export default function TrilhaConhecimento({ token, onVoltar }) {
   const [abertas, setAbertas] = useState([]);
   const [aulaId, setAulaId] = useState(null);
   const [ferramenta, setFerramenta] = useState(null);
+  const ferramentaAtual = ferramentas.find((item) => item.id === ferramenta);
+  const FerramentaAtual = ferramentaAtual?.Componente;
   const tituloFerramentaRef = useRef(null);
   useEffect(() => {
     if (ferramenta) {
@@ -337,23 +383,9 @@ export default function TrilhaConhecimento({ token, onVoltar }) {
             tabIndex={-1}
             ref={tituloFerramentaRef}
           >
-            {ferramenta === "pack"
-              ? "Monte seu pack"
-              : ferramenta === "bancada"
-                ? "Bancada da Controladora"
-                : ferramenta === "testador"
-                  ? "Testador virtual de motor e controladora"
-                  : "Calculadora de bateria"}
+            {ferramentaAtual.titulo}
           </h1>
-          {ferramenta === "pack" ? (
-            <MontePack />
-          ) : ferramenta === "bancada" ? (
-            <BancadaControladora />
-          ) : ferramenta === "testador" ? (
-            <TestadorVirtual />
-          ) : (
-            <CalculadoraBateria />
-          )}
+          <FerramentaAtual />
         </>
       ) : aulaId && trilhaAtual ? (
         <AulaConhecimento

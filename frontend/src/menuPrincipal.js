@@ -70,6 +70,8 @@ export function obterMenuPrincipal({
           },
         ];
   }
+  if (perfilAtual === "mecanico" && perfilEscolhido === "cliente")
+    return [diagnostico, tabelaServicos];
   if (perfilAtual === "mecanico")
     return [
       { ...diagnostico, grupo: "atendimento" },

@@ -4,5 +4,11 @@
   "webDir": "dist",
   "server": {
     "androidScheme": "http"
+  },
+  "android": {
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false,
+    "loggingBehavior": "none",
+    "appendUserAgent": "EDiagnostico/5"
   }
 }

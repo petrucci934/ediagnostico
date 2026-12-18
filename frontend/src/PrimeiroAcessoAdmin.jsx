@@ -66,17 +66,17 @@ function PrimeiroAcessoAdmin({ token, onFinalizado }) {
         <CampoSenha
           id="nova-senha-admin"
           autoComplete="new-password"
-          minLength={12}
+          minLength={8}
           required
           value={senha}
           onChange={(e) => setSenha(e.target.value)}
-          placeholder="Mínimo de 12 caracteres"
+          placeholder="Mínimo de 8 caracteres"
         />
         <label htmlFor="confirmar-senha-admin">Confirme a nova senha</label>
         <CampoSenha
           id="confirmar-senha-admin"
           autoComplete="new-password"
-          minLength={12}
+          minLength={8}
           required
           value={confirmacao}
           onChange={(e) => setConfirmacao(e.target.value)}

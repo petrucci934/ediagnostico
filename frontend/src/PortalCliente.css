@@ -1,0 +1,131 @@
+dialog.liberar-cliente {
+  width: min(92vw, 430px);
+  max-height: 86dvh;
+  margin: auto;
+  padding: 22px;
+  color: #f2f7ff;
+  background: #101e30;
+  border: 1px solid #465971;
+  border-radius: 16px;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.liberar-cliente::backdrop {
+  background: #020812bf;
+}
+.liberar-cliente form,
+.liberar-cliente section {
+  display: grid;
+  gap: 14px;
+  margin: 18px 0;
+}
+.liberar-cliente input:not([type="checkbox"]),
+.liberar-cliente button {
+  display: block;
+  width: 100%;
+  min-height: 46px;
+  border: 1px solid #526983;
+  background: #0c1727;
+  border-radius: 10px;
+  padding: 10px;
+  font-size: 16px;
+  color: inherit;
+  margin-top: 6px;
+}
+.liberar-cliente input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  vertical-align: middle;
+  accent-color: #b3f36b;
+}
+.liberar-cliente form button:first-of-type {
+  background: #b3f36b;
+  color: #101e30;
+  font-weight: 700;
+}
+.liberar-cliente strong {
+  display: block;
+  user-select: text;
+  font: 600 18px monospace;
+  color: #b3f36b;
+}
+.portal-cliente > strong {
+  color: var(--accent);
+}
+.portal-cliente details {
+  border-top: 1px solid var(--border);
+}
+.portal-cliente summary {
+  cursor: pointer;
+  padding: 18px 0;
+  font-weight: 650;
+  font-size: 18px;
+}
+.portal-cliente summary::marker {
+  color: var(--accent);
+}
+.entrada.portal-cliente article {
+  grid-template-columns: 1fr auto;
+  gap: 6px 12px;
+  padding: 14px 0;
+  font-variant-numeric: tabular-nums;
+}
+.portal-cliente article small {
+  grid-column: 1/-1;
+  color: var(--text);
+  font-size: 15px;
+}
+.portal-cliente article span {
+  color: var(--accent);
+}
+.contato-servico {
+  grid-column: 1/-1;
+}
+.contato-mecanico {
+  max-width: 28rem;
+  min-width: 0;
+  margin: 8px 0;
+  text-align: left;
+}
+.contato-mecanico summary {
+  color: var(--accent);
+  font-weight: 600;
+  padding: 12px 0;
+  cursor: pointer;
+}
+.contato-mecanico form {
+  display: grid;
+  gap: 14px;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.contato-mecanico input[type="tel"],
+.liberar-cliente select,
+.contato-mecanico button {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  margin-top: 6px;
+  padding: 10px;
+  color: #f2f7ff;
+  background: #0c1727;
+  border: 1px solid #526983;
+  border-radius: 10px;
+  font-size: 16px;
+}
+.contato-mecanico input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  vertical-align: middle;
+  accent-color: #b3f36b;
+}
+.contato-mecanico button {
+  background: #b3f36b;
+  color: #101e30;
+  font-weight: 700;
+}
+.contato-mecanico button:disabled {
+  opacity: 0.6;
+}

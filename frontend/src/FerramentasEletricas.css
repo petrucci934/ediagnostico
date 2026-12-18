@@ -1,0 +1,257 @@
+.pagina .fe-painel {
+  display: grid;
+  gap: 18px;
+  max-width: 880px;
+  margin: 14px auto 0;
+  padding: clamp(16px, 4vw, 32px);
+  border: 1px solid #365264;
+  border-radius: 14px;
+  background: #0d2030;
+  color: #f2f7fc;
+  text-align: left;
+}
+
+.pagina .fe-painel :is(h2, p, dl, dd) {
+  margin: 0;
+}
+.pagina .fe-painel h2 {
+  color: #f2f7fc;
+}
+.pagina .fe-painel p {
+  color: #bdd1df;
+  line-height: 1.55;
+  max-width: 68ch;
+}
+
+.pagina .fe-painel :is(button, input, select) {
+  min-width: 0;
+  min-height: 44px;
+  border: 1px solid #557082;
+  border-radius: 8px;
+  background: #081722;
+  color: #f2f7fc;
+  font: inherit;
+  box-sizing: border-box;
+}
+
+.fe-campos,
+.fe-resultados {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.fe-campos label {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.pagina .fe-campos :is(input, select) {
+  width: 100%;
+  margin: 0;
+  padding: 8px 10px;
+}
+
+.pagina .fe-painel :focus-visible {
+  outline: 2px solid #c7ff00;
+  outline-offset: 3px;
+}
+
+.fe-resultado {
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: #081722;
+  color: #bdd1df;
+}
+
+.fe-resultado:only-child {
+  grid-column: 1 / -1;
+}
+.pagina .fe-resultado dd {
+  margin-top: 4px;
+  color: #c7ff00;
+  font-weight: 750;
+  font-size: 1.125rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.pagina .fe-painel .fe-erro {
+  color: #ffb8ad;
+}
+@media (max-width: 480px) {
+  .fe-campos,
+  .fe-resultados {
+    grid-template-columns: 1fr;
+  }
+}
+
+.pagina .fe-oficina .fe-painel {
+  max-width: none;
+  margin: 12px 0 0;
+  border-color: #515967;
+  background: #071b2a;
+}
+
+.pagina .fe-introducao :is(h2, h3) {
+  margin: 0 0 4px;
+  color: #8ce0ed;
+  font-size: 1.2rem;
+}
+
+.fe-estacao {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: start;
+  gap: 20px;
+}
+
+.fe-estacao > .fe-campos {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.fe-instrumento {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.fe-ilustracao {
+  display: grid;
+  place-items: center;
+  min-height: 170px;
+  padding: 16px;
+  border: 1px solid #238399;
+  border-radius: 12px;
+  background: radial-gradient(ellipse at center, #12384a, #081722 75%);
+}
+
+.fe-formula {
+  color: #8ce0ed;
+  font-size: clamp(1.55rem, 5vw, 3rem);
+  font-weight: 750;
+  text-align: center;
+}
+
+.pagina .fe-instrumento .fe-resultado dd {
+  font-size: clamp(1.25rem, 3vw, 2rem);
+}
+
+.fe-smd {
+  width: min(75%, 250px);
+  min-height: 70px;
+  display: grid;
+  place-items: center;
+  border-inline: clamp(12px, 6vw, 32px) solid #aebdc3;
+  border-radius: 6px;
+  background: linear-gradient(#424b52, #20282d 34%, #151b1f 83%, #30383c);
+  box-shadow: 0 12px 20px #0008;
+  color: #f0f4ec;
+  font-size: clamp(1.25rem, 5vw, 2.4rem);
+  font-weight: 750;
+  word-break: break-all;
+}
+
+.fe-resistor {
+  display: grid;
+  place-items: center;
+  width: min(95%, 360px);
+  background: linear-gradient(#d2dce0, #71848e) center / 100% 5px no-repeat;
+}
+
+.fe-resistor > div {
+  display: flex;
+  justify-content: space-evenly;
+  width: 70%;
+  height: 55px;
+  overflow: hidden;
+  border-radius: 20px;
+  background: linear-gradient(#ead8ae, #c4a777 72%, #8c724e);
+  box-shadow: 0 10px 17px #0007;
+}
+
+.fe-resistor span {
+  width: 8%;
+  box-shadow: inset 0 -10px 12px #0003;
+}
+
+@media (max-width: 650px) {
+  .fe-estacao {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.pagina .tc-pagina.tc-tela-ferramenta:has(> .fe-bldc) {
+  width: min(720px, 100%);
+  padding: 0 0 32px;
+  background: #09131f;
+}
+
+.pagina .tc-pagina.tc-tela-ferramenta:has(> .fe-bldc) > .tc-titulo-ferramenta {
+  margin: 16px;
+  padding: 0;
+  border: 0;
+  color: #a8c7e4;
+  font-size: 1rem;
+  font-weight: 650;
+  letter-spacing: normal;
+}
+
+.fe-bldc {
+  --bldc-fundo: #09131f;
+  --bldc-painel: #0f1d2c;
+  --bldc-linha: #304961;
+  --bldc-texto: #a8c7e4;
+  --bldc-destaque: #acf65a;
+  width: 100%;
+  margin-inline: auto;
+  color-scheme: dark;
+}
+
+.fe-bldc-abas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-inline: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--bldc-linha);
+}
+
+.pagina .fe-bldc-abas button {
+  min-height: 44px;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--bldc-linha);
+  border-radius: 8px;
+  background: var(--bldc-fundo);
+  color: var(--bldc-texto);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.pagina .fe-bldc-abas button[aria-current="page"] {
+  border-color: var(--bldc-destaque);
+  background: var(--bldc-painel);
+  color: var(--bldc-destaque);
+  font-weight: 700;
+}
+
+.pagina .fe-bldc :focus-visible {
+  outline: 2px solid var(--bldc-destaque);
+  outline-offset: 3px;
+}
+
+/* O documento original controla todo o layout interno da simulação. */
+.fe-bldc-preview-original {
+  width: 100%;
+  height: 860px;
+  border: 0;
+  background: var(--bldc-fundo);
+}
+
+.fe-bldc-preview-original:not([hidden]) {
+  display: block;
+}

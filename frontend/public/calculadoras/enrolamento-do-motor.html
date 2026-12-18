@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Enrolamento BLDC · E-Diagnóstico</title>
+<style>
+:root{color-scheme:dark;--bg:#09131f;--panel:#0f1d2c;--line:#304961;--muted:#a8c7e4;--lime:#acf65a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f4f8fc;font:16px system-ui,sans-serif}
+main{max-width:740px;margin:auto;padding:24px 16px 38px}header{display:flex;align-items:center;gap:10px;font-weight:750}header span{border-radius:8px;padding:5px 11px;color:var(--bg);background:var(--lime)}
+nav{display:flex;gap:12px;flex-wrap:wrap;margin:18px 0}a{color:var(--lime)}h1{font-size:clamp(30px,7vw,46px);margin:4px 0}h2{font-size:21px;margin:0 0 12px}p{margin:8px 0 12px;color:var(--muted)}section{margin:16px 0;padding:18px;border:1px solid var(--line);border-radius:16px;background:var(--panel)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}label{display:grid;gap:6px;color:var(--muted);font-weight:600}input,select{background:var(--bg);color:#f4f8fc;border:1px solid #517090;border-radius:8px;padding:10px;min-height:46px;width:100%;font:inherit}input:focus-visible,select:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--lime);outline-offset:3px}
+.full{grid-column:1/-1}.result{padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--muted)}.result strong{display:block;color:var(--lime);font-size:24px;font-variant-numeric:tabular-nums}.hero{padding:12px 0;color:var(--muted)}.hero strong{display:block;color:var(--lime);font-size:32px}small{color:var(--muted)}details{margin-top:12px}summary{cursor:pointer;color:var(--lime)}[role=status]{min-height:1.3em;color:#ffcca1}[hidden]{display:none!important}dl{display:grid;grid-template-columns:1fr auto;gap:8px;margin:12px 0}dt{color:var(--muted)}dd{margin:0;font-weight:700}
+</style>
+<main>
+<header><span aria-hidden="true">E</span> E-Diagnóstico</header>
+<p>Trilha do Conhecimento · Motores BLDC</p>
+<h1>Enrolamento do motor</h1>
+<nav aria-label="Nesta tela"><a href="#cobre">Equivalência de fios</a><a href="#espiras">Alteração de espiras</a></nav>
+<section id="cobre">
+<h2>Equivalência de fios</h2>
+<p>Compare as bitolas mantendo o número de espiras.</p>
+<div class="grid">
+<label>Bitola original <select id="original"></select></label>
+<label>Fios em paralelo <input id="strands" type="number" min="1" max="9999" step="1" value="30" inputmode="numeric"></label>
+<label class="full">Nova bitola <select id="replacement"></select></label>
+</div>
+<p id="wireError" role="status" hidden></p>
+<div id="wireResult" aria-live="polite"></div>
+</section>
+<section id="espiras">
+<h2>Alteração de espiras</h2>
+<p>Estime quantos fios usar mantendo a ocupação por cobre nu. A simulação usa as bitolas e a quantidade informadas acima.</p>
+<div class="grid">
+<label>Espiras originais <input id="before" type="number" min="1" max="9999" step="1" value="3" inputmode="numeric"></label>
+<label>Novas espiras <input id="after" type="number" min="1" max="9999" step="1" value="4" inputmode="numeric"></label>
+</div>
+<p id="turnError" role="status" hidden></p>
+<div id="turnResult" aria-live="polite"></div>
+<details><summary>Como interpretar a estimativa</summary>
+<p>Para estimar a ocupação por cobre nu, multiplicamos o número de espiras pela área dos fios em paralelo. O esmalte, a disposição dos fios e o espaço real da ranhura influenciam o encaixe.</p>
+<p>Kv e Kt são estimativas para o mesmo motor e a mesma ligação, com fluxo magnético constante. A resistência usa cobre à mesma temperatura e comprimento médio por espira igual. A rotação estimada refere-se ao funcionamento ideal sem carga, na mesma tensão.</p>
+</details>
+</section>
+</main>
+<script>
+const el = id => document.getElementById(id);
+const diameter = awg => .127 * 92 ** ((36 - awg) / 39);
+const area = awg => Math.PI * diameter(awg) ** 2 / 4;
+const fmt = (n, digits) => n.toLocaleString('pt-BR', {
+  minimumFractionDigits: digits, maximumFractionDigits: digits
+});
+const percent = (ratio, signed = false) =>
+  (signed && ratio > 0 ? '+' : '') + fmt(ratio * 100, 1) + '%';
+
+for (const [id, initial] of [['original', 24], ['replacement', 26]]) {
+  const select = el(id);
+  for (let awg = 0; awg <= 40; awg++) {
+    select.add(new Option('AWG ' + awg + ' · ' + fmt(diameter(awg), 3) + ' mm', awg));
+  }
+  select.value = initial;
+}
+
+function choices(exact) {
+  const nearest = Math.round(exact);
+  if (Math.abs(exact - nearest) < 1e-9) return [nearest];
+  return [Math.floor(exact), Math.ceil(exact)].filter(count => count > 0);
+}
+
+function cards(exact, newArea, resistance) {
+  const counts = choices(exact);
+  const tiles = counts.map(count => {
+    const delta = count / exact - 1;
+    const estimate = resistance
+      ? '<br>R de fase: ' + percent(resistance(count)) + ' da original'
+      : '';
+    return '<div class="result"><strong>' + count + (count === 1 ? ' fio' : ' fios') +
+      '</strong>' + fmt(count * newArea, 3) + ' mm²<br>' + percent(delta, true) +
+      ' do alvo' + estimate + '</div>';
+  }).join('');
+  return '<div class="hero">Equivalência teórica<strong>' + fmt(exact, 2) +
+    ' fios</strong></div><div class="grid">' + tiles + '</div>';
+}
+
+function readInteger(id) {
+  const input = el(id);
+  return input.validity.valid && Number.isInteger(input.valueAsNumber)
+    ? input.valueAsNumber : null;
+}
+
+function render() {
+  const count = readInteger('strands');
+  const before = readInteger('before');
+  const after = readInteger('after');
+  const originalArea = count * area(Number(el('original').value));
+  const newArea = area(Number(el('replacement').value));
+  el('wireError').hidden = count !== null;
+  el('wireError').textContent = 'Informe de 1 a 9.999 fios em paralelo.';
+  el('wireResult').innerHTML = count === null ? '' :
+    cards(originalArea / newArea, newArea) +
+    '<p>Seção original de cobre: <strong>' + fmt(originalArea, 3) + ' mm²</strong></p>';
+
+  const canEstimate = count !== null && before !== null && after !== null;
+  el('turnError').hidden = canEstimate;
+  el('turnError').textContent = count === null
+    ? 'Preencha a quantidade de fios na seção acima.'
+    : 'Informe de 1 a 9.999 espiras em cada campo.';
+  el('turnResult').innerHTML = '';
+  if (!canEstimate) return;
+
+  const ratio = after / before;
+  const target = originalArea / (ratio * newArea);
+  const resistance = wires => ratio * originalArea / (newArea * wires);
+  el('turnResult').innerHTML = cards(target, newArea, resistance) +
+    '<dl><dt>Kv e RPM ideal sem carga</dt><dd>' + percent(1 / ratio) +
+    '</dd><dt>Kt ideal</dt><dd>' + percent(ratio) + '</dd></dl>' +
+    '<small>Percentuais em relação ao enrolamento original.</small>';
+}
+for (const id of ['original', 'replacement', 'strands', 'before', 'after']) {
+  el(id).addEventListener('input', render);
+  el(id).addEventListener('change', render);
+}
+render();
+</script>
+</html>

@@ -31,6 +31,10 @@ export async function apiFetch(url, options = {}) {
     typeof endereco === "string" &&
     (endereco.startsWith("/api/") ||
       (API_URL && endereco.startsWith(`${API_URL.replace(/\/+$/, "")}/api/`)));
+  if (nossaApi && resposta.status === 426) {
+    const dados = await resposta.clone().json().catch(() => null);
+    if (dados?.minima) window.dispatchEvent(new CustomEvent("atualizacao-apk", { detail: dados }));
+  }
   if (nossaApi && !endereco.split("?")[0].endsWith("/auth/login")) {
     const autorizacao = new Headers(options.headers ?? url?.headers).get(
       "Authorization",

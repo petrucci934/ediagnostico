@@ -56,13 +56,13 @@ export default function RedefinirSenha() {
         tokenValido && (
           <form onSubmit={salvar}>
             <label htmlFor="nova-senha">
-              Nova senha (mínimo 12 caracteres)
+              Nova senha (mínimo 8 caracteres)
             </label>
             <CampoSenha
               id="nova-senha"
               value={senha}
               onChange={(e) => setSenha(e.target.value)}
-              minLength={12}
+              minLength={8}
               autoComplete="new-password"
               required
             />
@@ -71,7 +71,7 @@ export default function RedefinirSenha() {
               id="confirmar-senha"
               value={confirmacao}
               onChange={(e) => setConfirmacao(e.target.value)}
-              minLength={12}
+              minLength={8}
               autoComplete="new-password"
               required
             />

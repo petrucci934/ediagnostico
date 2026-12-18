@@ -1,5 +1,7 @@
+import LiberarCliente, { ContatoMecanico } from "./LiberarCliente";
+import EditorReferencias from "./EditorReferencias";
 import { comportamentoRolagem } from "./preferenciasInterface.js";
-import { filtrarPorInicioNome } from "./buscaCadastros";
+import { filtrarPorNome } from "./buscaCadastros";
 import { useEffect, useState } from "react";
 
 function moeda(valor) {
@@ -9,11 +11,11 @@ function moeda(valor) {
   });
 }
 
-function CadastrosOficina({ abaInicial = "clientes", token }) {
+function CadastrosOficina({ abaInicial = "clientes", token, usuario }) {
   const [aba, setAba] = useState(abaInicial);
   const [clientes, setClientes] = useState([]);
   const [buscaCliente, setBuscaCliente] = useState("");
-  const clientesFiltrados = filtrarPorInicioNome(clientes, buscaCliente);
+  const clientesFiltrados = filtrarPorNome(clientes, buscaCliente);
   const [carregandoClientes, setCarregandoClientes] = useState(true);
   const [erroClientes, setErroClientes] = useState("");
   const [itens, setItens] = useState([]);
@@ -227,6 +229,7 @@ function CadastrosOficina({ abaInicial = "clientes", token }) {
     <section className="principal cadastros-oficina">
       <span className="etiqueta">ÁREA DO MECÂNICO</span>
       <h1>Cadastros da oficina</h1>
+      {!usuario.superAdmin && <ContatoMecanico id={usuario.id} />}
       <p>Organize seus clientes e o catálogo de serviços e peças.</p>
 
       <div
@@ -343,7 +346,7 @@ function CadastrosOficina({ abaInicial = "clientes", token }) {
                 type="search"
                 value={buscaCliente}
                 onChange={(e) => setBuscaCliente(e.target.value)}
-                placeholder="Digite o início do nome"
+                placeholder="Digite nome ou sobrenome"
               />
             </label>
             <p role="status">{clientesFiltrados.length} clientes encontrados</p>
@@ -359,6 +362,7 @@ function CadastrosOficina({ abaInicial = "clientes", token }) {
                     </p>
                   </div>
                   <div className="cadastro-acoes">
+                    <LiberarCliente cliente={cliente} />
                     <button
                       type="button"
                       className="secundario"
@@ -384,7 +388,7 @@ function CadastrosOficina({ abaInicial = "clientes", token }) {
                         )
                       }
                     >
-                      Excluir
+                      Ocultar da lista
                     </button>
                   </div>
                 </article>
@@ -392,7 +396,7 @@ function CadastrosOficina({ abaInicial = "clientes", token }) {
             ) : (
               <p className="cadastro-vazio">
                 {buscaCliente.trim()
-                  ? "Nenhum cliente começa com as letras informadas."
+                  ? "Nenhum cliente encontrado com esse nome."
                   : "Ainda não há clientes cadastrados."}
               </p>
             )}
@@ -400,6 +404,9 @@ function CadastrosOficina({ abaInicial = "clientes", token }) {
         </>
       ) : (
         <>
+          {!carregandoItens && !erroItens && (
+            <EditorReferencias usuario={usuario} itens={itens} atualizar={setItens} />
+          )}
           <form className="cadastro-formulario" onSubmit={salvarItem}>
             <h2>
               {itemEditando

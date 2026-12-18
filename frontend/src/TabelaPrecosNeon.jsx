@@ -1,5 +1,4 @@
-import { chaveOficina } from "./oficina.js";
-import { calcularCustoHora } from "./calculosPrecificacao";
+import { servicos, referenciasOficina } from "./referenciasOficina.js";
 import { Fragment, useState } from "react";
 import {
   Lightbulb,
@@ -17,203 +16,6 @@ import {
 } from "lucide-react";
 
 
-
-const configuracaoPadrao = {
-  inicioSemana: "08:00",
-  fimSemana: "18:00",
-  almocoSemana: 60,
-  inicioSabado: "08:00",
-  fimSabado: "12:00",
-  almocoSabado: 0,
-  despesas: {},
-  produtividade: 70,
-  margem: 30,
-};
-
-function carregarConfiguracao(CHAVE_PRECIFICACAO) {
-  try {
-    const salva = localStorage.getItem(CHAVE_PRECIFICACAO);
-    if (!salva) return null;
-
-    const dados = JSON.parse(salva);
-
-    return {
-      ...configuracaoPadrao,
-      ...dados,
-      despesas: {
-        ...configuracaoPadrao.despesas,
-        ...(dados.despesas || {}),
-      },
-    };
-  } catch {
-    return null;
-  }
-}
-
-const servicos = [
-  {
-    nome: "Inspeção de segurança completa",
-    descricao: "Pneus, freios, luzes, buzina, retrovisor e instrumentos",
-    minutos: 60,
-    categoria: "Segurança e inspeção geral",
-  },
-  {
-    nome: "Ajuste de freios",
-    descricao: "Regulagem de folga, cabo e pastilhas",
-    minutos: 30,
-    categoria: "Freios",
-  },
-  {
-    nome: "Troca de pastilhas de freio",
-    descricao: "Substituição e regulagem; peças à parte",
-    minutos: 30,
-    categoria: "Freios",
-  },
-  {
-    nome: "Inspeção e calibragem de pneus",
-    descricao: "Pressão, desgaste e sulcos",
-    minutos: 15,
-    categoria: "Pneus e rodas",
-  },
-  {
-    nome: "Troca de pneu",
-    descricao: "Dianteiro ou traseiro; peça à parte",
-    minutos: 30,
-    categoria: "Pneus e rodas",
-  },
-  {
-    nome: "Inspeção da bateria",
-    descricao: "Carga, tensão e estado geral",
-    minutos: 30,
-    categoria: "Bateria e sistema elétrico",
-  },
-  {
-    nome: "Inspeção do sistema elétrico",
-    descricao: "Controlador, chicote, fusíveis e conexões",
-    minutos: 60,
-    categoria: "Bateria e sistema elétrico",
-  },
-  {
-    nome: "Diagnóstico de falha elétrica",
-    descricao: "Controlador, motor ou circuito",
-    minutos: 60,
-    categoria: "Bateria e sistema elétrico",
-  },
-  {
-    nome: "Inspeção do motor elétrico",
-    descricao: "Fiação, fixação e funcionamento",
-    minutos: 30,
-    categoria: "Motor, suspensão e transmissão",
-  },
-  {
-    nome: "Inspeção da suspensão",
-    descricao: "Amortecedores, curso e vazamentos",
-    minutos: 30,
-    categoria: "Motor, suspensão e transmissão",
-  },
-  {
-    nome: "Lubrificação e ajuste de cabos",
-    descricao: "Peças rotativas e transmissão",
-    minutos: 30,
-    categoria: "Motor, suspensão e transmissão",
-  },
-  {
-    nome: "Inspeção de iluminação",
-    descricao: "Faróis, setas, lanterna e luz de freio",
-    minutos: 15,
-    categoria: "Iluminação",
-  },
-];
-
-const revisoes = [
-  {
-    nome: "Revisão 1",
-    prazo: "2º mês ou 300 km",
-    mes: 2,
-    descricao:
-      "Inspeção completa de segurança, bateria, motor, controlador e carregador",
-    preco: 350,
-  },
-  {
-    nome: "Revisão 2",
-    prazo: "5º mês",
-    mes: 5,
-    descricao: "Revisão completa trimestral",
-    preco: 350,
-  },
-  {
-    nome: "Revisão 3",
-    prazo: "8º mês",
-    mes: 8,
-    descricao:
-      "Revisão completa + verificação aprofundada de bateria e elétrica",
-    preco: 450,
-  },
-  {
-    nome: "Revisão 4",
-    prazo: "11º mês",
-    mes: 11,
-    descricao: "Revisão completa trimestral",
-    preco: 350,
-  },
-  {
-    nome: "Revisão 5",
-    prazo: "14º mês",
-    mes: 14,
-    descricao: "Revisão completa + inspeção de freios e pastilhas",
-    preco: 480,
-  },
-  {
-    nome: "Revisão 6",
-    prazo: "17º mês",
-    mes: 17,
-    descricao: "Revisão completa trimestral",
-    preco: 350,
-  },
-  {
-    nome: "Revisão 7",
-    prazo: "20º mês",
-    mes: 20,
-    descricao:
-      "Revisão completa + verificação aprofundada de bateria e elétrica",
-    preco: 450,
-  },
-  {
-    nome: "Revisão 8",
-    prazo: "23º mês",
-    mes: 23,
-    descricao: "Revisão completa trimestral",
-    preco: 350,
-  },
-  {
-    nome: "Revisão 9",
-    prazo: "26º mês",
-    mes: 26,
-    descricao: "Revisão completa + inspeção de freios",
-    preco: 480,
-  },
-  {
-    nome: "Revisão 10",
-    prazo: "29º mês",
-    mes: 29,
-    descricao: "Revisão completa trimestral",
-    preco: 350,
-  },
-  {
-    nome: "Revisão 11",
-    prazo: "32º mês",
-    mes: 32,
-    descricao: "Revisão completa + verificação de bateria",
-    preco: 450,
-  },
-  {
-    nome: "Revisão 12",
-    prazo: "35º mês",
-    mes: 35,
-    descricao: "Revisão completa trimestral",
-    preco: 350,
-  },
-];
 
 function moeda(valor) {
   return valor.toLocaleString("pt-BR", {
@@ -241,7 +43,7 @@ function calcularDuracaoRevisao(preco, custoHora, margem) {
 
 function formatarDuracao(minutos) {
   if (minutos === null || minutos <= 0) {
-    return "Configure a hora técnica";
+    return "Sob consulta";
   }
 
   const horas = Math.floor(minutos / 60);
@@ -290,29 +92,11 @@ function obterServicosReferencia(revisao) {
   return servicos.filter((servico) => nomes.has(servico.nome));
 }
 
-function TabelaPrecosNeon({usuario}) {
+function TabelaPrecosNeon({ usuario, itens }) {
   const [filtroAno, setFiltroAno] = useState("todos");
   const [ordem, setOrdem] = useState("mes");
 
-  const configuracao = carregarConfiguracao(chaveOficina("ediagnostico-precificacao",usuario));
-  const custoHora = configuracao ? calcularCustoHora(configuracao) : 0;
-  const margem = Number(configuracao?.margem);
-  const margemValida = Number.isFinite(margem) && margem >= 0 && margem < 100;
-
-  const precificacaoDisponivel =
-    Boolean(configuracao) && custoHora > 0 && margemValida;
-
-  function calcularPreco(minutos) {
-    if (!precificacaoDisponivel) return null;
-
-    const custoMaoDeObra = custoHora * (minutos / 60);
-    return custoMaoDeObra / (1 - margem / 100);
-  }
-
-  function exibirPreco(minutos) {
-    const preco = calcularPreco(minutos);
-    return preco === null ? "Configure a hora técnica" : moeda(preco);
-  }
+  const { revisoes, individuais, hora } = referenciasOficina(usuario, itens);
 
   const revisoesFiltradas = revisoes
     .filter((revisao) => {
@@ -327,21 +111,12 @@ function TabelaPrecosNeon({usuario}) {
     revisoes.reduce((total, revisao) => total + revisao.preco, 0) /
     revisoes.length;
 
-  const duracaoMediaMinutos = precificacaoDisponivel
-    ? Math.round(
-        revisoes.reduce(
-          (total, revisao) =>
-            total +
-            (calcularDuracaoRevisao(revisao.preco, custoHora, margem) ?? 0),
-          0,
-        ) / revisoes.length,
-      )
-    : null;
+  const duracaoMediaMinutos = calcularDuracaoRevisao(valorMedio, hora, 0);
 
   const duracaoMediaTexto = formatarDuracao(duracaoMediaMinutos);
 
   return (
-    <section className="plano-revisoes-neon">
+    <section id="plano-revisoes" className="plano-revisoes-neon">
       <header className="plano-topo-neon">
         <div className="plano-titulo-neon">
           <Bike size={54} strokeWidth={1.5} aria-hidden="true" />
@@ -539,10 +314,10 @@ function TabelaPrecosNeon({usuario}) {
         ))}
       </div>
 
-      <section className="servicos-individuais-neon">
+      <section id="servicos-individuais" className="servicos-individuais-neon">
         <h3>Serviços individuais</h3>
         <p className="subtitulo-servicos-neon">
-          Valores de mão de obra calculados pela configuração da oficina.
+          Valores de referência da mão de obra. Confirme o orçamento com a oficina.
         </p>
 
         <div className="tabela-precos-rolagem">
@@ -557,7 +332,7 @@ function TabelaPrecosNeon({usuario}) {
             </thead>
 
             <tbody>
-              {servicos.map((servico, index) => (
+              {individuais.map((servico, index) => (
                 <Fragment key={servico.nome}>
                   {(index === 0 ||
                     servicos[index - 1].categoria !== servico.categoria) && (
@@ -571,7 +346,7 @@ function TabelaPrecosNeon({usuario}) {
                     <th scope="row">{servico.nome}</th>
                     <td>{servico.descricao}</td>
                     <td>{servico.minutos} min</td>
-                    <td>{exibirPreco(servico.minutos)}</td>
+                    <td>{moeda(servico.preco)}</td>
                   </tr>
                 </Fragment>
               ))}
@@ -579,7 +354,7 @@ function TabelaPrecosNeon({usuario}) {
           </table>
         </div>
         <div className="servicos-individuais-cartoes">
-          {servicos.map((servico, index) => (
+          {individuais.map((servico, index) => (
             <Fragment key={`cartao-${servico.nome}`}>
               {(index === 0 ||
                 servicos[index - 1].categoria !== servico.categoria) && (
@@ -600,7 +375,7 @@ function TabelaPrecosNeon({usuario}) {
 
                   <div className="servico-cartao-preco">
                     <span>Mão de obra</span>
-                    <strong>{exibirPreco(servico.minutos)}</strong>
+                    <strong>{moeda(servico.preco)}</strong>
                   </div>
                 </div>
               </article>
@@ -611,37 +386,6 @@ function TabelaPrecosNeon({usuario}) {
           className="nota-precos-neon"
           aria-label="Importante sobre os valores"
         >
-          <div className="servicos-individuais-cartoes">
-            {servicos.map((servico, index) => (
-              <Fragment key={`cartao-${servico.nome}`}>
-                {(index === 0 ||
-                  servicos[index - 1].categoria !== servico.categoria) && (
-                  <h4 className="categoria-cartoes-neon">
-                    {servico.categoria}
-                  </h4>
-                )}
-
-                <article className="servico-cartao-neon">
-                  <div className="servico-cartao-conteudo">
-                    <h5>{servico.nome}</h5>
-                    <p>{servico.descricao}</p>
-                  </div>
-
-                  <div className="servico-cartao-detalhes">
-                    <div className="servico-cartao-tempo">
-                      <span>Tempo estimado</span>
-                      <strong>{servico.minutos} min</strong>
-                    </div>
-
-                    <div className="servico-cartao-preco">
-                      <span>Mão de obra</span>
-                      <strong>{exibirPreco(servico.minutos)}</strong>
-                    </div>
-                  </div>
-                </article>
-              </Fragment>
-            ))}
-          </div>
           <strong>
             <Lightbulb size={20} aria-hidden="true" />
             ATENÇÃO: SOMENTE MÃO DE OBRA

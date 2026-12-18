@@ -123,3 +123,12 @@ test("grupos operacionais preservam todos os destinos sem duplicação", () => {
     [""],
   );
 });
+
+test("mecânico na visão do cliente tem acesso à tabela pelo menu", () => {
+  const menu = obterMenuPrincipal({
+    usuarioLogado: { perfil: "mecanico" },
+    perfilEscolhido: "cliente",
+  });
+  assert.deepEqual(menu.map((item) => item.id), ["diagnostico", "tabela-servicos"]);
+  assert.equal(menu[1].abaCliente, "tabela");
+});

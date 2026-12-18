@@ -1,7 +1,11 @@
-import { useState } from "react";
+import { reais } from "./mensalidade";
+import { useEffect, useState } from "react";
 import CampoSenha from "./CampoSenha";
 import RecuperacaoAdmin from "./RecuperacaoAdmin";
 
+import { registerPlugin } from "@capacitor/core";
+
+const aparelhoAndroid = registerPlugin("Aparelho");
 const etapas = ["oficina", "admin", "mecanico", "confirmar"];
 const titulos = [
   "Sua oficina",
@@ -13,10 +17,19 @@ const descricoes = [
   "Informe o nome da oficina. Os outros dados são opcionais.",
   "Esta conta gerencia a equipe e os clientes.",
   "Use outro usuário e outro e-mail. Esta conta faz diagnósticos e orçamentos.",
-  "As 24 horas começam ao confirmar. Não há cobrança automática.",
+  "Ao confirmar, começam suas 24 horas grátis. Usamos um código do Android para limitar a avaliação a uma por celular.",
 ];
 
 export default function CadastroOficina({ entrar, bloquear }) {
+  const [preco, definirPreco] = useState("");
+  useEffect(() => {
+    const controle = new AbortController();
+    fetch("/api/assinatura", { signal: controle.signal, cache: "no-store" })
+      .then(r => r.ok ? r.json() : null)
+      .then(d => { if (!controle.signal.aborted) definirPreco(reais(d?.centavos)); })
+      .catch(() => {});
+    return () => controle.abort();
+  }, []);
   const [etapa, mudar] = useState(-2);
   const [dados, salvar] = useState({
     oficina: {},
@@ -24,11 +37,13 @@ export default function CadastroOficina({ entrar, bloquear }) {
     mecanico: {},
     login: {},
   });
+  const [suporte, definirSuporte] = useState(null);
   const [erro, avisar] = useState("");
   const [ocupado, aguardar] = useState(false);
   const chave = etapas[etapa] || "login";
   const atual = dados[chave];
   function ir(n) {
+    definirSuporte(null);
     avisar("");
     mudar(n);
     window.scrollTo(0, 0);
@@ -55,18 +70,31 @@ export default function CadastroOficina({ entrar, bloquear }) {
     if (ocupado) return;
     if (etapa >= 0 && etapa < 3) return ir(etapa + 1);
     aguardar(true);
+    definirSuporte(null);
     avisar("");
     try {
       const { oficina, admin, mecanico, login } = dados;
       const cadastro = etapa === 3;
+      let aparelho;
+      if (cadastro) {
+        try {
+          aparelho = (await aparelhoAndroid.identificar()).chave;
+        } catch {
+          return avisar("Não foi possível identificar o celular. Use o aplicativo Android atualizado.");
+        }
+      }
       const res = await fetch(cadastro ? "/api/oficinas" : "/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(cadastro ? { oficina, admin, mecanico } : login),
+        body: JSON.stringify(cadastro ? { oficina, admin, mecanico, aparelho } : login),
       });
       const resultado = await res.json();
       if (res.status === 402) return bloquear(resultado);
-      if (!res.ok) return avisar(resultado.erro);
+      if (!res.ok) {
+        if (cadastro && /^https:\/\/wa\.me\/\d+$/.test(resultado.suporte))
+          definirSuporte(resultado.suporte);
+        return avisar(resultado.erro);
+      }
       if (cadastro) {
         salvar({
           oficina: {},
@@ -105,6 +133,7 @@ export default function CadastroOficina({ entrar, bloquear }) {
             Cadastre sua equipe para testar por 24 horas. Se a oficina já está
             cadastrada, entre com sua conta.
           </p>
+          {preco && <p>Após as 24 horas grátis, <strong>{preco} por mês por oficina</strong>. Sem cobrança automática.</p>}
           <button className="principal-acesso" onClick={() => ir(0)}>
             Cadastrar minha oficina
           </button>
@@ -120,6 +149,7 @@ export default function CadastroOficina({ entrar, bloquear }) {
           )}
           <h1>{titulos[etapa] || "Entrar na oficina"}</h1>
           <p>{descricoes[etapa] || "Use as credenciais do seu perfil."}</p>
+          {etapa === 3 && preco && <p>Depois do teste, {preco} por mês por oficina. A ativação é opcional.</p>}
           <form key={chave} onSubmit={enviar}>
             {etapa === 0 && (
               <>
@@ -148,7 +178,8 @@ export default function CadastroOficina({ entrar, bloquear }) {
                     onChange={(e) => {
                       const file = e.target.files[0];
                       atualizar("logo", "");
-                      avisar("");
+                      definirSuporte(null);
+    avisar("");
                       if (!file) return;
                       if (file.size > 40960) {
                         e.target.value = "";
@@ -170,6 +201,7 @@ export default function CadastroOficina({ entrar, bloquear }) {
                 {campo("nome", "Nome completo")}
                 {campo("email", "E-mail", { type: "email", maxLength: 254 })}
                 {campo("usuario", "Usuário", {
+                  onBlur: (e) => atualizar("usuario", e.target.value.trim()),
                   pattern: "[A-Za-z0-9._\\-]{3,80}",
                   title:
                     "De 3 a 80 letras sem acento, números, ponto, hífen ou sublinhado.",
@@ -185,7 +217,7 @@ export default function CadastroOficina({ entrar, bloquear }) {
             {etapa !== 0 && etapa !== 3 && (
               <div>
                 <label htmlFor="senha">
-                  Senha {etapa !== -1 && "(mínimo de 12 caracteres)"}
+                  Senha {etapa !== -1 && "(mínimo de 8 caracteres)"}
                 </label>
                 <CampoSenha
                   id="senha"
@@ -194,7 +226,7 @@ export default function CadastroOficina({ entrar, bloquear }) {
                   autoComplete={
                     etapa === -1 ? "current-password" : "new-password"
                   }
-                  minLength={etapa === -1 ? 1 : 12}
+                  minLength={etapa === -1 ? 1 : 8}
                   onChange={(e) => atualizar("senha", e.target.value)}
                 />
               </div>
@@ -225,6 +257,9 @@ export default function CadastroOficina({ entrar, bloquear }) {
                 </div>
               ))}
             {erro && <p role="status">{erro}</p>}
+            {suporte && (
+              <a href={suporte} target="_blank" rel="noreferrer">Falar com o suporte no WhatsApp</a>
+            )}
             <button className="principal-acesso" disabled={ocupado}>
               {ocupado
                 ? "Aguarde…"

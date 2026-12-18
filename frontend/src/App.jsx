@@ -1,3 +1,5 @@
+import PedidoModelo from "./PedidoModelo";
+import { ehReferencia } from "./referenciasOficina.js";
 import AcessoOficina from "./AcessoOficina";
 import { chaveOficina } from "./oficina.js";
 import { comportamentoRolagem } from "./preferenciasInterface.js";
@@ -284,7 +286,7 @@ function VisualizadorVideo({ video, onFechar }) {
   );
 }
 
-function BibliotecaVideos() {
+function BibliotecaVideos({ suporte }) {
   const trilhoVideosRef = useRef(null);
   const [busca, setBusca] = useState("");
   const [filtro, setFiltro] = useState("todos");
@@ -400,6 +402,7 @@ function BibliotecaVideos() {
             type="search"
             value={busca}
             onChange={(evento) => setBusca(evento.target.value)}
+            maxLength={100}
             placeholder="Ex.: VIPER V-03, Foston, Jet..."
           />
         </label>
@@ -464,7 +467,10 @@ function BibliotecaVideos() {
           </div>
         </div>
       ) : (
-        <p className="biblioteca-videos-vazia">
+        termo && !modelosComFotos.length ? (
+          <PedidoModelo aberto suporte={suporte} busca={busca}
+            marca={marcaSelecionada === "todas" ? "" : marcaSelecionada} />
+        ) : <p className="biblioteca-videos-vazia">
           Nenhum vídeo encontrado. Tente outro modelo.
         </p>
       )}
@@ -779,15 +785,46 @@ function BotaoWhatsApp() {
   );
 }
 
-function PrecosDaOficina() {
-  const { itens, carregando, erro } = useListaConsulta("/api/catalogo-oficina","itens","preços da oficina");
-  if (carregando || erro) return <p>{erro || "Carregando serviços…"}</p>;
-  const servicos = itens.filter(item => item.tipo === "servico");
-  if (!servicos.length) return <p>Adicione serviços em Cadastros da oficina para mostrar seus preços aqui.</p>;
-  return <dl>{servicos.map(item => <div key={item.id}><dt>{item.nome}</dt><dd>{Number(item.preco).toLocaleString("pt-BR",{style:"currency", currency:"BRL"})}</dd></div>)}</dl>;
+function PrecosDaOficina({ usuario }) {
+  const { itens, carregando, erro, tentarNovamente } = useListaConsulta(
+    "/api/catalogo-oficina", "itens", "os serviços da oficina",
+  );
+  const servicos = itens.filter((item) => item.tipo === "servico" && !ehReferencia(item));
+  return (
+    <>
+    <section className="precos-cliente" aria-label="Serviços da oficina">
+      <h2>Serviços da oficina</h2>
+      <small>{usuario.oficina} · Oficina #{usuario.oficina_id}</small>
+      {carregando ? (
+        <p role="status">Carregando serviços…</p>
+      ) : erro ? (
+        <div role="alert">
+          <p>{erro}</p>
+          <button type="button" onClick={tentarNovamente}>Tentar novamente</button>
+        </div>
+      ) : servicos.length > 0 ? (
+        <dl>
+          {servicos.map(({ id, nome, categoria, preco }) => (
+            <div key={id}>
+              <dt>{nome}{categoria && <small>{categoria}</small>}</dt>
+              <dd>{Number(preco).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+      {!carregando && !erro && (
+        <nav className="atalhos-precos" aria-label="Consultar preços">
+          <a href="#servicos-individuais">Serviços individuais</a>
+          <a href="#plano-revisoes">Plano de revisões</a>
+        </nav>
+      )}
+    </section>
+    {!carregando && !erro && <TabelaPrecosNeon usuario={usuario} itens={itens} />}
+    </>
+  );
 }
 
-function App({prazo,usuarioLogado,token,sair,abrirGuia,abrirLicencas}) {
+function App({prazo,suporte,usuarioLogado,token,sair,abrirGuia,abrirLicencas,trocarArea}) {
   const perfil = usuarioLogado.perfil;
   const chaveHistorico = chaveOficina("ediagnostico-historico",usuarioLogado);
   const [codigo, setCodigo] = useState("");
@@ -1221,6 +1258,11 @@ function App({prazo,usuarioLogado,token,sair,abrirGuia,abrirLicencas}) {
 
             {menuPerfilAberto && (
               <div id="menu-troca-perfil" className="menu-troca-perfil">
+                {trocarArea && (
+                  <button type="button" onClick={trocarArea}>
+                    {ehMecanico ? "Voltar à administração" : "Abrir área do mecânico"}
+                  </button>
+                )}
                 <button type="button" onClick={abrirGuia}>Guia de primeiro acesso</button>
                 {usuarioLogado.superAdmin && <button type="button" onClick={abrirLicencas}>Licenças</button>}
                 {perfil === "mecanico" && <button type="button" onClick={()=>{
@@ -1338,7 +1380,7 @@ function App({prazo,usuarioLogado,token,sair,abrirGuia,abrirLicencas}) {
                     role="tabpanel"
                     aria-label="Tabela de serviços e preços"
                   >
-                    {usuarioLogado.plano === "original" ? <TabelaPrecosNeon usuario={usuarioLogado} /> : <PrecosDaOficina />}
+                    <PrecosDaOficina usuario={usuarioLogado} />
                   </div>
 
                   <section className="beneficios-moto">
@@ -1462,6 +1504,11 @@ function App({prazo,usuarioLogado,token,sair,abrirGuia,abrirLicencas}) {
                         </select>
                       </div>
                       <EstadoListaConsulta id="modelos-estado" {...listaModelos} nome="modelos" />
+                      {!listaModelos.erro && !listaModelos.carregando && (
+                        <PedidoModelo key={fabricanteSelecionado} suporte={suporte}
+                          marca={fabricantes.find(f => String(f.id) === fabricanteSelecionado)?.name}
+                          aberto={Boolean(fabricanteSelecionado) && !modelos.some(m => String(m.manufacturer_id) === fabricanteSelecionado)} />
+                      )}
                     </div>
 
                     <div className="formulario-campo formulario-campo-codigo">
@@ -1714,7 +1761,7 @@ function App({prazo,usuarioLogado,token,sair,abrirGuia,abrirLicencas}) {
                         ))}
                       </Carrossel>
                     </div>
-                    <BibliotecaVideos />
+                    <BibliotecaVideos suporte={suporte} />
                   </section>
                 )}
 
@@ -2029,6 +2076,7 @@ function App({prazo,usuarioLogado,token,sair,abrirGuia,abrirLicencas}) {
         )}
         {ehMecanico && telaAtual === "cadastros" && (
           <CadastrosOficina
+            usuario={usuarioLogado}
             key={abaCadastroInicial}
             abaInicial={abaCadastroInicial}
             token={token}
@@ -2043,7 +2091,7 @@ function App({prazo,usuarioLogado,token,sair,abrirGuia,abrirLicencas}) {
           )}
         {(perfil === "admin" || usuarioLogado?.perfil === "admin") &&
           !usuarioLogado?.deve_trocar_credenciais &&
-          telaAtual === "administracao" && <Administrador token={token} />}
+          telaAtual === "administracao" && <Administrador token={token} abrirMecanico={trocarArea} />}
         {ehMecanico && telaAtual === "precificacao" && (
           <Precificacao usuario={usuarioLogado} token={token} />
         )}
@@ -2220,7 +2268,7 @@ function App({prazo,usuarioLogado,token,sair,abrirGuia,abrirLicencas}) {
                     ))}
                   </Carrossel>
                 </div>
-                <BibliotecaVideos />
+                <BibliotecaVideos suporte={suporte} />
               </section>
             )}
 
@@ -2253,6 +2301,7 @@ function App({prazo,usuarioLogado,token,sair,abrirGuia,abrirLicencas}) {
                   ))}
                 </select>
 
+                {!listaModelos.erro && !listaModelos.carregando && <PedidoModelo suporte={suporte} />}
                 <label htmlFor="codigoTeste">Código de falha</label>
                 <select
                   id="codigoTeste"

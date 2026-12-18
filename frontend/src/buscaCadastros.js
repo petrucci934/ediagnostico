@@ -7,9 +7,9 @@ function normalizarNome(valor) {
     .toLocaleLowerCase("pt-BR");
 }
 
-export function filtrarPorInicioNome(registros, busca) {
-  const inicio = normalizarNome(busca);
+export function filtrarPorNome(registros, busca) {
+  const termo = normalizarNome(busca);
   return registros.filter((registro) =>
-    normalizarNome(registro.nome).startsWith(inicio),
+    normalizarNome(registro.nome).includes(termo),
   );
 }
