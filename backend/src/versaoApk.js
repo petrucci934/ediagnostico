@@ -1,3 +1,21 @@
+const jwt = require("jsonwebtoken");
+
+// O navegador externo não usa o identificador da WebView. Só o link de
+// material assinado pode informar a versão em seu lugar. A autenticação
+// seguinte ainda confere a sessão, o usuário e a licença no banco.
+function materialCompativel(req, minima, segredo = process.env.JWT_SECRET) {
+  if (req.path !== "/api/biblioteca/arquivos/conteudo" ||
+      !["GET", "HEAD"].includes(req.method) || req.headers.authorization ||
+      typeof req.query.material !== "string") return false;
+  try {
+    const dados = jwt.verify(req.query.material, segredo, { algorithms: ["HS256"] });
+    return dados.uso === "material" && Number.isInteger(dados.apk) &&
+      dados.apk >= minima && Number.isInteger(dados.exp);
+  } catch {
+    return false;
+  }
+}
+
 // A versão indica compatibilidade. A autenticação e a licença continuam obrigatórias.
 function versao(req) {
   const codigo = /(?:^|\s)EDiagnostico\/([1-9]\d{0,8})(?:\s|$)/.exec(req.headers["user-agent"] || "");
@@ -23,7 +41,7 @@ function registrarVersao(app, db, autenticar) {
     const instalada = versao(req);
     const { rows: [politica] } = await db.query("SELECT minima,link FROM politica_apk WHERE id");
     const { minima, link } = politica;
-    if (instalada < minima) {
+    if (instalada < minima && !materialCompativel(req, minima)) {
       return res.set("Cache-Control", "no-store").status(426).json({
         erro: "Atualização obrigatória. Instale a versão atualizada do E-Diagnóstico. " + link,
         instalada, minima, link,
@@ -52,4 +70,4 @@ function registrarVersao(app, db, autenticar) {
     res.set("Cache-Control", "no-store").json({ instalada, minima, link });
   });
 }
-module.exports = { registrarVersao, versao, linkSeguro };
+module.exports = { registrarVersao, versao, linkSeguro, materialCompativel };

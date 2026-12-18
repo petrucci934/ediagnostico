@@ -169,7 +169,7 @@ function registrarOficinas(app, db, autenticar) {
       usuario.logo = rows[0]?.logo;
     }
     // O player e os links PDF não permitem enviar o cabeçalho Authorization.
-    const material = jwt.sign({ uso: "material", versao: usuario.versao_sessao }, process.env.JWT_SECRET, {
+    const material = jwt.sign({ uso: "material", versao: usuario.versao_sessao, apk: req.versaoApk.instalada }, process.env.JWT_SECRET, {
       subject: String(usuario.id),
       expiresIn: Math.max(1, Math.min(req.expiracao - Math.floor(Date.now()/1000), Math.ceil(usuario.restante ?? 28800))),
     });
