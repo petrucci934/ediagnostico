@@ -100,7 +100,7 @@ async function autenticarToken(req, res, next) {
     if (negarAcesso(usuario,res)) return;
     if (usuario.perfil === "cliente") {
       const consultar = req.method === "GET" && (req.path === "/api/auth/acesso" ||
-        (!usuario.deve_trocar_credenciais && req.path === "/api/portal"));
+        (!usuario.deve_trocar_credenciais && (req.path === "/api/portal" || /^\/api\/portal\/servicos\/\d+\/contato$/.test(req.path))));
       const trocar = req.method === "PUT" && req.path === "/api/portal/senha";
       if (!consultar && !trocar) return res.status(403).json({erro:"Área restrita à oficina."});
     }

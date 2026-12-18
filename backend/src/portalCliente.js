@@ -1,8 +1,79 @@
 const bcrypt = require("bcryptjs");
-const { randomBytes } = require("node:crypto");
+const { randomInt } = require("node:crypto");
 const { senhaValida } = require("./segurancaContas");
 
+function normalizarWhatsApp(valor) {
+  if (typeof valor !== "string" || /[^+\d ().-]/.test(valor)) return null;
+  if (!valor.trim()) return "";
+  let numero = valor.replace(/\D/g, "");
+  if (numero.length === 10 || numero.length === 11) numero = "55" + numero;
+  return /^55[1-9]\d(?:9\d{8}|[2-5]\d{7})$/.test(numero) ? numero : null;
+}
+
 function registrarPortal(app, db, editor, admin) {
+  app.get("/api/contato-mecanico", editor, async (req, res) => {
+    const u = req.usuario;
+    const { rows } = await db.query(
+      `SELECT id,nome,ativo,whatsapp_profissional AS numero,contato_autorizado AS autorizado
+       FROM usuarios WHERE oficina_id=$1 AND perfil='mecanico' AND ($2 OR id=$3) ORDER BY nome,id`,
+      [u.oficina_id, u.perfil === "admin", u.id],
+    );
+    res
+      .set("Cache-Control", "no-store")
+      .json({ mecanicos: rows, proprio: u.perfil === "mecanico" });
+  });
+
+  app.put("/api/contato-mecanico/:id", editor, async (req, res) => {
+    const u = req.usuario;
+    const proprio = u.perfil === "mecanico" && String(u.id) === req.params.id;
+    if (!proprio && (u.perfil !== "admin" || req.body?.autorizado === true))
+      return res.sendStatus(403);
+    const numero = normalizarWhatsApp(req.body?.numero);
+    if (
+      !/^\d{1,18}$/.test(req.params.id) ||
+      numero === null ||
+      (!numero && req.body?.autorizado === true)
+    )
+      return res.status(400).json({ erro: "Confira o WhatsApp com DDD." });
+    const {
+      rows: [dados],
+    } = await db.query(
+      `UPDATE usuarios SET whatsapp_profissional=$1::varchar,
+       contato_autorizado=CASE WHEN $2 THEN $3 WHEN whatsapp_profissional IS DISTINCT FROM $1 THEN false ELSE contato_autorizado END
+       WHERE id=$4 AND oficina_id=$5 AND perfil='mecanico'
+       RETURNING whatsapp_profissional AS numero,contato_autorizado AS autorizado`,
+      [
+        numero || null,
+        proprio,
+        req.body?.autorizado === true,
+        req.params.id,
+        u.oficina_id,
+      ],
+    );
+    if (!dados) return res.sendStatus(404);
+    res.json(dados);
+  });
+
+  // Revalida a autorização no toque, inclusive se a tela ficou aberta.
+  app.get("/api/portal/servicos/:id/contato", async (req, res) => {
+    const u = req.usuario;
+    if (u.perfil !== "cliente" || !/^\d{1,18}$/.test(req.params.id))
+      return res.sendStatus(403);
+    const {
+      rows: [contato],
+    } = await db.query(
+      `SELECT m.nome, m.whatsapp_profissional AS direto,o.whatsapp_cliente AS oficina
+       FROM servicos_cliente s JOIN usuarios c ON c.cliente_id=s.cliente_id AND c.oficina_id=s.oficina_id
+       JOIN oficinas o ON o.id=s.oficina_id
+       LEFT JOIN usuarios m ON m.id=s.mecanico_id AND m.oficina_id=s.oficina_id
+         AND m.ativo AND m.perfil='mecanico' AND m.contato_autorizado
+       WHERE s.id=$1 AND c.id=$2 AND s.oficina_id=$3 AND c.ativo AND c.versao_sessao=$4`,
+      [req.params.id, u.id, u.oficina_id, u.versao_sessao],
+    );
+    if (!contato) return res.sendStatus(404);
+    res.set("Cache-Control", "no-store").json(contato);
+  });
+
   app.get("/api/portal", async (req, res) => {
     const u = req.usuario;
     if (u.perfil !== "cliente") return res.sendStatus(403);
@@ -16,8 +87,11 @@ function registrarPortal(app, db, editor, admin) {
     );
     if (!cliente) return res.sendStatus(401);
     const { rows: historico } = await db.query(
-      `SELECT id,descricao,veiculo,criado_em FROM servicos_cliente
-       WHERE cliente_id=(SELECT cliente_id FROM usuarios WHERE id=$1) AND oficina_id=$2 ORDER BY id DESC`,
+      `SELECT s.id,s.descricao,s.veiculo,s.criado_em,m.nome AS mecanico,
+       COALESCE(m.ativo AND m.contato_autorizado,false) AS direto
+       FROM servicos_cliente s LEFT JOIN usuarios m ON m.id=s.mecanico_id
+       AND m.oficina_id=s.oficina_id AND m.perfil='mecanico'
+       WHERE s.cliente_id=(SELECT cliente_id FROM usuarios WHERE id=$1) AND s.oficina_id=$2 ORDER BY s.id DESC`,
       [u.id, u.oficina_id],
     );
     const { rows: itens } = await db.query(
@@ -37,6 +111,17 @@ function registrarPortal(app, db, editor, admin) {
       return res
         .status(400)
         .json({ erro: "Use pelo menos 8 caracteres e até 72 bytes." });
+    const {
+      rows: [atual],
+    } = await db.query(
+      "SELECT senha_hash FROM usuarios WHERE id=$1 AND versao_sessao=$2",
+      [u.id, u.versao_sessao],
+    );
+    if (!atual) return res.sendStatus(401);
+    if (await bcrypt.compare(senha, atual.senha_hash))
+      return res
+        .status(400)
+        .json({ erro: "Escolha uma senha diferente da temporária." });
     const resultado = await db.query(
       `UPDATE usuarios SET senha_hash=$1,deve_trocar_credenciais=false
        WHERE id=$2 AND ativo AND versao_sessao=$3 AND deve_trocar_credenciais`,
@@ -55,12 +140,8 @@ function registrarPortal(app, db, editor, admin) {
     res.json(dados);
   });
   app.put("/api/admin/whatsapp-cliente", admin, async (req, res) => {
-    let numero = req.body?.numero;
-    if (typeof numero !== "string" || /[^+\d ().-]/.test(numero))
-      return res.status(400).json({ erro: "Confira o WhatsApp." });
-    numero = numero.replace(/\D/g, "");
-    if (numero.length === 10 || numero.length === 11) numero = "55" + numero;
-    if (numero && !/^55[1-9]\d(?:9\d{8}|[2-5]\d{7})$/.test(numero))
+    const numero = normalizarWhatsApp(req.body?.numero);
+    if (numero === null)
       return res.status(400).json({ erro: "Informe o WhatsApp com DDD." });
     await db.query("UPDATE oficinas SET whatsapp_cliente=$1 WHERE id=$2", [
       numero || null,
@@ -109,23 +190,68 @@ function registrarPortal(app, db, editor, admin) {
         return res
           .status(409)
           .json({ erro: "O acesso mudou. Atualize a lista de clientes." });
+      let mecanico = null;
+      if (registrar) {
+        mecanico =
+          req.body.mecanicoId ??
+          (req.usuario.perfil === "mecanico" ? req.usuario.id : null);
+        if (mecanico !== null) {
+          if (
+            !/^\d{1,18}$/.test(String(mecanico)) ||
+            (req.usuario.perfil === "mecanico" &&
+              String(mecanico) !== String(req.usuario.id))
+          )
+            return res.sendStatus(403);
+          const valido = await con.query(
+            "SELECT id FROM usuarios WHERE id=$1 AND oficina_id=$2 AND ativo AND perfil='mecanico' FOR SHARE",
+            [mecanico, req.usuario.oficina_id],
+          );
+          if (!valido.rowCount)
+            return res
+              .status(400)
+              .json({ erro: "Selecione um mecânico ativo da oficina." });
+        }
+      }
       let acesso;
       if (acao === "liberar" || acao === "redefinir") {
-        const usuario =
-          conta?.usuario || "C" + randomBytes(5).toString("hex").toUpperCase();
-        const senha = randomBytes(12).toString("base64url");
+        let usuario = conta?.usuario;
+        const senha = String(randomInt(10000000, 100000000));
         const hash = await bcrypt.hash(senha, 10);
-        if (conta)
+        if (conta) {
           await con.query(
             "UPDATE usuarios SET senha_hash=$3,ativo=true,deve_trocar_credenciais=true WHERE cliente_id=$1 AND oficina_id=$2",
             [...chaves, hash],
           );
-        else
-          await con.query(
-            `INSERT INTO usuarios(cliente_id,oficina_id,nome,usuario,senha_hash,perfil,deve_trocar_credenciais)
-          VALUES($1,$2,$3,$4,$5,'cliente',true)`,
-            [...chaves, cliente.nome, usuario, hash],
-          );
+        } else {
+          const prefixo = cliente.nome
+            .normalize("NFD")
+            .toUpperCase()
+            .replace(/[^A-Z]/g, "")
+            .slice(0, 3)
+            .padEnd(3, "X");
+          // Reserva a primeira combinação livre, inclusive sob cadastros simultâneos.
+          for (let tentativa = 0; tentativa < 5 && !usuario; tentativa++) {
+            const { rows } = await con.query(
+              `WITH opcoes AS (
+                 SELECT $4::text || lpad(((i+$6::int)%1000)::text,3,'0') AS login, i
+                 FROM generate_series(0,999) AS i
+               )
+               INSERT INTO usuarios(cliente_id,oficina_id,nome,usuario,senha_hash,perfil,deve_trocar_credenciais)
+               SELECT $1,$2,$3,login,$5,'cliente',true FROM opcoes
+               WHERE NOT EXISTS (SELECT 1 FROM usuarios u WHERE u.usuario IS NOT NULL AND lower(u.usuario)=lower(login))
+               ORDER BY i LIMIT 1
+               ON CONFLICT DO NOTHING RETURNING usuario`,
+              [...chaves, cliente.nome, prefixo, hash, randomInt(1000)],
+            );
+            usuario = rows[0]?.usuario;
+          }
+          if (!usuario)
+            return res
+              .status(409)
+              .json({
+                erro: "Não há usuário disponível para essas iniciais. Fale com o suporte.",
+              });
+        }
         acesso = { usuario, senha };
       } else if (acao === "suspender") {
         await con.query(
@@ -135,9 +261,15 @@ function registrarPortal(app, db, editor, admin) {
       }
       if (registrar)
         await con.query(
-          `INSERT INTO servicos_cliente(cliente_id,oficina_id,profissional_id,descricao,veiculo)
-        VALUES($1,$2,$3,$4,$5)`,
-          [...chaves, req.usuario.id, descricao.trim(), cliente.veiculo],
+          `INSERT INTO servicos_cliente(cliente_id,oficina_id,profissional_id,descricao,veiculo,mecanico_id)
+        VALUES($1,$2,$3,$4,$5,$6)`,
+          [
+            ...chaves,
+            req.usuario.id,
+            descricao.trim(),
+            cliente.veiculo,
+            mecanico,
+          ],
         );
       await con.query("COMMIT");
       concluida = true;
