@@ -152,6 +152,7 @@ function exigirAdmin(req, res, next) {
 // Conexão com o PostgreSQL
 const db = new Pool(configuracaoBanco(process.env));
 
+require("./versaoApk").registrarVersao(app, db, autenticarToken);
 registrarOficinas(app,db,autenticarToken);
 app.use((req,res,next)=>{
   if (!/^\/api\//i.test(req.path) || req.path === "/api/status" ||
