@@ -38,3 +38,29 @@ test("Somente o administrador designado da oficina original controla licenças",
     assert.equal((await acesso(db, id)).superAdmin, permitido);
   }
 });
+
+test("somente o proprietário altera centavos inteiros positivos com preço anterior conhecido", async () => {
+  const { registrarOficinas } = require("../src/oficinas");
+  let rota;
+  const app = {
+    get() {}, post() {}, patch() {},
+    put(url, ...handlers) { if (url === "/api/assinatura") rota = handlers; },
+  };
+  let consultas = 0;
+  const db = { async query(sql, params) {
+    consultas++;
+    assert.match(sql, /WHERE id AND centavos=\$2/);
+    assert.deepEqual(params, [5500,4990]);
+    return { rows: [] };
+  }};
+  const autenticar = () => {};
+  registrarOficinas(app, db, autenticar);
+  const [auth, proprietario, alterar] = rota;
+  assert.equal(auth, autenticar);
+  const res = { sendStatus: n => n, status(n) { return { json: () => n }; } };
+  assert.equal(proprietario({usuario:{superAdmin:false}},res,assert.fail),403);
+  for (const centavos of [0, -1, "4990", 0.5, null, 100000000])
+    assert.equal(await alterar({body:{centavos,anterior:4990}},res),400);
+  assert.equal(consultas,0);
+  assert.equal(await alterar({body:{centavos:5500,anterior:4990}},res),409);
+});

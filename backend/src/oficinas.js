@@ -26,6 +26,7 @@ async function acesso(db, id) {
   } = await db.query(
     `SELECT u.versao_sessao,u.id,u.nome,u.usuario,u.email,u.perfil,u.ativo,u.deve_trocar_credenciais,
       o.id oficina_id,o.nome oficina,o.cnpj,o.telefone,o.endereco,o.plano,o.vence_em,o.bloqueada,
+      (SELECT centavos FROM assinatura_oficina WHERE id) AS mensalidade,
       EXTRACT(epoch FROM o.vence_em-now())::float8 restante
      FROM usuarios u JOIN oficinas o ON o.id=u.oficina_id WHERE u.id=$1`,
     [id],
@@ -54,6 +55,7 @@ function negarAcesso(u, res) {
             : "Sua licença venceu",
         suporte: suporte(),
         oficina: u.oficina_id,
+        mensalidade: u.mensalidade,
       });
     return true;
   }
@@ -179,6 +181,23 @@ function registrarOficinas(app, db, autenticar) {
     if (!req.usuario.superAdmin) return res.sendStatus(403);
     next();
   }
+  app.get("/api/assinatura", async (_req, res) => {
+    const { rows } = await db.query("SELECT centavos FROM assinatura_oficina WHERE id");
+    res.set("Cache-Control", "no-store").json(rows[0]);
+  });
+  app.put("/api/assinatura", autenticar, proprietario, async (req, res) => {
+    const { centavos, anterior } = req.body || {};
+    const valido = n => Number.isInteger(n) && n > 0 && n <= 99999999;
+    if (!valido(centavos) || !valido(anterior))
+      return res.status(400).json({ erro: "Informe uma mensalidade válida." });
+    const { rows } = await db.query(
+      "UPDATE assinatura_oficina SET centavos=$1 WHERE id AND centavos=$2 RETURNING centavos",
+      [centavos, anterior],
+    );
+    if (!rows.length)
+      return res.status(409).json({ erro: "O preço mudou. Reabra o painel e confira o valor." });
+    res.set("Cache-Control", "no-store").json(rows[0]);
+  });
   app.post("/api/licencas/excecoes", autenticar, proprietario, async (req, res) => {
     const email = texto(req.body?.email);
     if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
