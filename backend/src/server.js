@@ -98,11 +98,17 @@ async function autenticarToken(req, res, next) {
       return res.status(401).json({erro:"Sessão encerrada. Entre novamente."});
     }
     if (negarAcesso(usuario,res)) return;
+    if (usuario.perfil === "cliente") {
+      const consultar = req.method === "GET" && (req.path === "/api/auth/acesso" ||
+        (!usuario.deve_trocar_credenciais && req.path === "/api/portal"));
+      const trocar = req.method === "PUT" && req.path === "/api/portal/senha";
+      if (!consultar && !trocar) return res.status(403).json({erro:"Área restrita à oficina."});
+    }
     req.expiracao = payload.exp;
     req.usuario = {...usuario,sub:payload.sub};
 
     const rotaTrocaCredenciais =
-      req.method === "PUT" && req.path === "/api/auth/credenciais";
+      req.method === "PUT" && (req.path === "/api/auth/credenciais" || req.path === "/api/portal/senha");
 
     if (usuario.deve_trocar_credenciais && !rotaTrocaCredenciais && req.path !== "/api/auth/acesso") {
       return res.status(403).json({
@@ -160,6 +166,7 @@ app.use((req,res,next)=>{
   return autenticarToken(req,res,next);
 });
 
+require("./portalCliente").registrarPortal(app,db,exigirEditor,exigirAdmin);
 registrarRotasBiblioteca({ app, db, autenticarToken, exigirEditor });
 registrarRotasConhecimento({ app, db, autenticarToken, exigirEditor });
 registrarArquivosBiblioteca({ app, db, raiz: raizMateriais(process.env) });
@@ -436,7 +443,7 @@ app.get(
   async (req, res) => {
     try {
       const resultado = await db.query(
-        "SELECT * FROM clientes WHERE oficina_id=$1 ORDER BY nome, id", [req.usuario.oficina_id],
+        `SELECT c.*,COALESCE(u.ativo,false) AS acesso_ativo FROM clientes c LEFT JOIN usuarios u ON u.cliente_id=c.id AND u.oficina_id=c.oficina_id WHERE c.oficina_id=$1 ORDER BY c.nome,c.id`, [req.usuario.oficina_id],
       );
       res.json({ clientes: resultado.rows });
     } catch (erro) {

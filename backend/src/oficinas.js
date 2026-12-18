@@ -45,6 +45,10 @@ function negarAcesso(u, res) {
     return true;
   }
   if (u.bloqueada || (u.restante !== null && u.restante <= 0)) {
+    if (u.perfil === "cliente") {
+      res.status(402).json({cliente:true,erro:"Acesso indisponível. Entre em contato com sua oficina."});
+      return true;
+    }
     res
       .status(402)
       .json({
@@ -164,6 +168,10 @@ function registrarOficinas(app, db, autenticar) {
 
   app.get("/api/auth/acesso", autenticar, async (req, res) => {
     const usuario = req.usuario;
+    if (usuario.perfil === "cliente") {
+      const {id,perfil,oficina,deve_trocar_credenciais,restante} = usuario;
+      return res.set("Cache-Control","no-store").json({usuario:{id,perfil,oficina,deve_trocar_credenciais,restante}});
+    }
     if (usuario.perfil === "mecanico" && !req.query.revalidar) {
       const {rows} = await db.query("SELECT logo FROM oficinas WHERE id=$1",[usuario.oficina_id]);
       usuario.logo = rows[0]?.logo;
