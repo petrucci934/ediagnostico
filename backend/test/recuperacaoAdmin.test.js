@@ -14,7 +14,7 @@ function preparar(existe = true, smtp = true) {
   } };
   const modulo = { exports: {} };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../src/passwordResetRoutes.js'), 'utf8'), {
-    module: modulo, require(nome) { return nome === 'crypto' ? crypto : { createTransport() { return { async sendMail(email) { emails.push(email); } }; } }; },
+    module: modulo, require(nome) { return nome === './emailGoogle' ? require('../src/emailGoogle') : nome === 'crypto' ? crypto : { createTransport() { return { async sendMail(email) { emails.push(email); } }; } }; },
     process: { env: smtp ? { FRONTEND_URL: 'https://app.example.com', SMTP_HOST: 'smtp.example.com', SMTP_PORT: '465', SMTP_USER: 'envio@example.com', SMTP_PASS: 'simulada' } : {} },
     console: { error() {} },
   });

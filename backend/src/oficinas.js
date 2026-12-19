@@ -1,3 +1,4 @@
+const emails = require("./emailsOficina");
 const {senhaValida} = require("./segurancaContas");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
@@ -67,6 +68,10 @@ function negarAcesso(u, res) {
 }
 
 function registrarOficinas(app, db, autenticar) {
+  const enviarPendentes = emails.ativo() ? emails.iniciar(app,db) : null;
+  // Transição restrita ao APK 1.4 (código 5), sem dispensar a validação do aparelho.
+  const legado = req => process.env.EMAIL_COMPAT_APK_14 === "true" &&
+    req.versaoApk?.instalada === 5 && req.body?.codigo === undefined;
   app.post("/api/oficinas", async (req, res) => {
     const { oficina, admin, mecanico } = req.body || {};
     const nome = texto(oficina?.nome);
@@ -95,6 +100,11 @@ function registrarOficinas(app, db, autenticar) {
     const aparelho = texto(req.body.aparelho);
     if (!/^[a-f0-9]{64}$/.test(aparelho))
       return res.status(400).json({ erro: "Use o aplicativo Android atualizado para cadastrar sua oficina." });
+    const email = texto(admin.email).toLowerCase();
+    const codigoInvalido = () => res.status(422).json({confirmarEmail:true,erro:"Código inválido ou expirado. Confira o e-mail ou solicite outro código."});
+    const confirmar = enviarPendentes && !legado(req);
+    const hash = confirmar && await emails.validarCodigo(db,email,aparelho,req.body.codigo);
+    if (confirmar && !hash) return codigoInvalido();
     let client;
     try {
       const contas = [admin, mecanico];
@@ -116,7 +126,10 @@ function registrarOficinas(app, db, autenticar) {
           logo || null,
         ],
       );
-      const email = texto(admin.email).toLowerCase();
+      if (hash && !(await emails.consumirCodigo(client,hash))) {
+        await client.query("ROLLBACK");
+        return codigoInvalido();
+      }
       await client.query(
         "INSERT INTO avaliacoes VALUES ($1,chave_email_avaliacao($2))",
         [nova.id, email],
@@ -150,7 +163,9 @@ function registrarOficinas(app, db, autenticar) {
           ],
         );
       }
+      if (enviarPendentes) await emails.agendar(client,nova.id,"boas_vindas");
       await client.query("COMMIT");
+      if(enviarPendentes) void enviarPendentes();
       res.status(201).json(nova);
     } catch (e) {
       if (client) await client.query("ROLLBACK");
@@ -189,9 +204,9 @@ function registrarOficinas(app, db, autenticar) {
     if (!req.usuario.superAdmin) return res.sendStatus(403);
     next();
   }
-  app.get("/api/assinatura", async (_req, res) => {
+  app.get("/api/assinatura", async (req, res) => {
     const { rows } = await db.query("SELECT centavos FROM assinatura_oficina WHERE id");
-    res.set("Cache-Control", "no-store").json(rows[0]);
+    res.set("Cache-Control", "no-store").json({...rows[0],confirmarEmail:Boolean(enviarPendentes) && !legado(req)});
   });
   app.put("/api/assinatura", autenticar, proprietario, async (req, res) => {
     const { centavos, anterior } = req.body || {};
@@ -217,10 +232,15 @@ function registrarOficinas(app, db, autenticar) {
     );
     res.sendStatus(204);
   });
+  // Compare a mesma fotografia da licença dentro do UPDATE, inclusive após
+  // espera por uma alteração concorrente. Preserve a precisão do PostgreSQL.
+  const revisao = `extract(epoch from o.vence_em)::text || ':' || o.bloqueada::text
+    || ':' || o.plano || ':' || (SELECT centavos FROM assinatura_oficina WHERE id)::text`;
   app.get("/api/licencas", autenticar, proprietario, async (_req, res) => {
     const { rows } =
       await db.query(`SELECT o.id,o.nome,o.telefone,o.vence_em,o.plano,o.bloqueada,
-      o.vence_em<=now() vencida,u.email FROM oficinas o JOIN usuarios u ON u.oficina_id=o.id
+      o.vence_em<=now() vencida,u.email, ${revisao} AS revisao,
+      (SELECT centavos FROM assinatura_oficina WHERE id) AS mensalidade FROM oficinas o JOIN usuarios u ON u.oficina_id=o.id
       WHERE o.plano <> 'original' AND u.perfil='admin' ORDER BY o.id DESC`);
     res.json(rows);
   });
@@ -237,11 +257,27 @@ function registrarOficinas(app, db, autenticar) {
     const comando = comandos.get(req.body?.acao);
     if (!comando || !/^\d{1,18}$/.test(req.params.id))
       return res.sendStatus(400);
-    const result = await db.query(
-      `UPDATE oficinas SET ${comando} WHERE id=$1 AND plano <> 'original' RETURNING vence_em,bloqueada`,
-      [req.params.id],
-    );
-    if (!result.rowCount) return res.sendStatus(404);
+    const pagamento = enviarPendentes && req.body.acao === "renovar";
+    const anterior = req.body.revisao;
+    if (anterior !== undefined && (typeof anterior !== "string" || !anterior || anterior.length > 128))
+      return res.status(400).json({erro:"Atualize a lista de oficinas."});
+    // Versões anteriores à aba Oficinas ainda não enviam a revisão.
+    const sql = `UPDATE oficinas o SET ${comando}
+      WHERE o.id=$1 AND o.plano <> 'original'
+      AND EXISTS (SELECT 1 FROM usuarios WHERE oficina_id=$1 AND perfil='admin')
+      AND ($2::text IS NULL OR (${revisao})=$2)
+      RETURNING o.id,o.vence_em,o.bloqueada`;
+    const result = await db.query(pagamento ? `WITH renovada AS (${sql}), aviso AS (
+      INSERT INTO emails_oficina(oficina_id,tipo,vencimento)
+      SELECT id,'pagamento',vence_em FROM renovada
+    ) SELECT * FROM renovada` : sql,[req.params.id, anterior ?? null]);
+    if (!result.rowCount) {
+      if (anterior !== undefined) return res.status(409).json({
+        erro:"A licença ou a mensalidade mudou. Atualize a lista e confira o vencimento antes de repetir a operação.",
+      });
+      return res.sendStatus(404);
+    }
+    if (pagamento) void enviarPendentes();
     res.json(result.rows[0]);
   });
 }

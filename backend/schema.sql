@@ -433,3 +433,23 @@ ALTER TABLE servicos_cliente ADD COLUMN mecanico_id bigint REFERENCES usuarios(i
 UPDATE servicos_cliente s SET mecanico_id=u.id FROM usuarios u
 WHERE s.profissional_id=u.id AND s.oficina_id=u.oficina_id AND u.perfil='mecanico';
 COMMIT;
+
+BEGIN;
+CREATE TABLE IF NOT EXISTS codigos_oficina (
+  email_hash bytea PRIMARY KEY,
+  codigo_hash bytea NOT NULL,
+  criado_em timestamptz NOT NULL DEFAULT now(),
+  tentativas integer NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS emails_oficina (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  oficina_id bigint NOT NULL REFERENCES oficinas(id),
+  tipo text NOT NULL CHECK (tipo IN ('boas_vindas','aviso','pagamento')),
+  vencimento timestamptz NOT NULL,
+  proxima timestamptz NOT NULL DEFAULT now(),
+  tentativas integer NOT NULL DEFAULT 0,
+  enviado_em timestamptz,
+  UNIQUE(oficina_id,tipo,vencimento)
+);
+CREATE INDEX IF NOT EXISTS emails_oficina_pendentes ON emails_oficina(proxima) WHERE enviado_em IS NULL;
+COMMIT;

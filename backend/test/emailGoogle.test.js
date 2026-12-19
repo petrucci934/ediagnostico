@@ -58,3 +58,18 @@ test("O envio pelo Google aceita só pedidos válidos e não repete a mensagem",
     false,
   );
 });
+
+test("as notificações são assinadas e o Google deve confirmar o envio", async () => {
+  const env = {
+    GOOGLE_MAIL_URL: "https://script.google.com/macros/s/simulado/exec",
+    EMAIL_SIGNING_KEY: crypto.randomBytes(32).toString("hex"),
+  };
+  const { enviarMensagem } = require("../src/emailGoogle");
+  await enviarMensagem("ana@example.org","Avaliação","Mensagem de teste",env,async (_,opcoes)=>{
+    const {dados,assinatura} = JSON.parse(opcoes.body);
+    assert.equal(assinatura,crypto.createHmac("sha256",env.EMAIL_SIGNING_KEY).update(dados).digest("base64"));
+    assert.equal(JSON.parse(dados).texto,"Mensagem de teste");
+    return {ok:true,json:async()=>({ok:true})};
+  });
+  await assert.rejects(enviarMensagem("ana@example.org","Teste","Falha",env,async()=>({ok:false})));
+});
