@@ -43,7 +43,7 @@ test("somente o proprietário altera centavos inteiros positivos com preço ante
   const { registrarOficinas } = require("../src/oficinas");
   let rota;
   const app = {
-    get() {}, post() {}, patch() {},
+    get() {}, post() {}, patch() {}, delete() {},
     put(url, ...handlers) { if (url === "/api/assinatura") rota = handlers; },
   };
   let consultas = 0;

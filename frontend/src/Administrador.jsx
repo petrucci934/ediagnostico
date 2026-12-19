@@ -1,18 +1,22 @@
+import MinhaOficina from "./MinhaOficina";
+import Oficinas from "./Oficinas";
 import LiberarCliente, { WhatsAppCliente, ContatoMecanico } from "./LiberarCliente";
 import { comportamentoRolagem } from "./preferenciasInterface.js";
 import { filtrarPorNome } from "./buscaCadastros";
 import { useCallback, useEffect, useState } from "react";
+import HistoricoCliente from "./HistoricoCliente";
 import CampoSenha from "./CampoSenha";
 
 const clienteVazio = { nome: "", telefone: "", email: "", veiculo: "" };
 const mecanicoVazio = { usuario:"", nome: "", email: "", senha: "", ativo: true };
 const contatoWhatsAppVazio = { nome: "", telefone: "" };
 
-function Administrador({ token, abrirMecanico }) {
+function Administrador({ token, abrirMecanico, superAdmin, mensalidade }) {
   const [aba, setAba] = useState("mecanicos");
   const [mecanicos, setMecanicos] = useState([]);
   const [buscaMecanico, setBuscaMecanico] = useState("");
   const mecanicosFiltrados = filtrarPorNome(mecanicos, buscaMecanico);
+  const [clienteHistorico, verHistorico] = useState(null);
   const [clientes, setClientes] = useState([]);
   const [buscaCliente, setBuscaCliente] = useState("");
   const clientesFiltrados = filtrarPorNome(clientes, buscaCliente);
@@ -80,7 +84,7 @@ function Administrador({ token, abrirMecanico }) {
         : "/api/admin/mecanicos";
       await requisicao(url, {
         method: metodo,
-        body: JSON.stringify(formMecanico),
+        body: JSON.stringify(mecanicoEditando && formMecanico.usuario === (mecanicoEditando.usuario || "") ? {...formMecanico,usuario:undefined} : formMecanico),
       });
       setFormMecanico(mecanicoVazio);
       setMecanicoEditando(null);
@@ -243,6 +247,17 @@ function Administrador({ token, abrirMecanico }) {
         >
           WhatsApp ({contatosWhatsApp.length})
         </button>
+        <button type="button" role="tab" aria-selected={aba === "minha"}
+          className={aba === "minha" ? "ativa" : ""} onClick={() => setAba("minha")}>
+          Minha oficina
+        </button>
+        {superAdmin && (
+          <button type="button" role="tab" aria-selected={aba === "oficinas"}
+            className={aba === "oficinas" ? "ativa" : ""}
+            onClick={() => setAba("oficinas")}>
+            Oficinas
+          </button>
+        )}
       </div>
       {erro && (
         <p className="admin-erro" role="alert">
@@ -251,7 +266,11 @@ function Administrador({ token, abrirMecanico }) {
       )}
       {carregando && <p role="status">Carregando cadastros…</p>}
 
-      {aba === "mecanicos" ? (
+      {aba === "minha" ? <MinhaOficina requisicao={requisicao} /> : superAdmin && aba === "oficinas" ? (
+        <div role="tabpanel" aria-label="Oficinas">
+          <Oficinas mensalidade={mensalidade} />
+        </div>
+      ) : aba === "mecanicos" ? (
         <>
           <form className="cadastro-formulario" onSubmit={salvarMecanico}>
             <h2>
@@ -271,11 +290,11 @@ function Administrador({ token, abrirMecanico }) {
               Usuário
               <input
                 required
-                readOnly={Boolean(mecanicoEditando)}
-                value={mecanicoEditando ? mecanicoEditando.usuario || mecanicoEditando.email : formMecanico.usuario}
+                maxLength={80}
+                value={formMecanico.usuario}
                 onChange={e=>setFormMecanico({...formMecanico,usuario:e.target.value})}
               />
-              <small>{mecanicoEditando ? "O login é preservado ao editar." : "Use um nome de usuário exclusivo, sem espaços ou acentos."}</small>
+              <small>{mecanicoEditando ? "Alterar o login encerra as sessões do mecânico." : "Use um nome de usuário exclusivo, sem espaços ou acentos."}</small>
             </label>
             <label>
               E-mail
@@ -360,7 +379,15 @@ function Administrador({ token, abrirMecanico }) {
                 <article className="cadastro-registro" key={mecanico.id}>
                   <div>
                     <h3>{mecanico.nome}</h3>
-                    <ContatoMecanico id={mecanico.id} />
+                    <ContatoMecanico
+                      id={mecanico.id}
+                      conta={mecanico}
+                      aoSalvar={({numero, autorizado}) => setMecanicos(lista =>
+                        lista.map(m => m.id === mecanico.id
+                          ? {...m, tem_whatsapp: Boolean(numero), contato_autorizado: autorizado}
+                          : m)
+                      )}
+                    />
                     {mecanico.usuario && <p>Usuário para entrar: {mecanico.usuario}</p>}
                     <p>
                       {mecanico.email} ·{" "}
@@ -381,6 +408,7 @@ function Administrador({ token, abrirMecanico }) {
                       onClick={() => {
                         setMecanicoEditando(mecanico);
                         setFormMecanico({
+                          usuario: mecanico.usuario || "",
                           nome: mecanico.nome,
                           email: mecanico.email,
                           senha: "",
@@ -496,6 +524,9 @@ function Administrador({ token, abrirMecanico }) {
                     </p>
                   </div>
                   <div className="cadastro-acoes">
+                    <button type="button" className="secundario" onClick={() => verHistorico(cliente)}>
+                      Histórico
+                    </button>
                     <LiberarCliente cliente={cliente} />
                     <button
                       type="button"
@@ -609,6 +640,9 @@ function Administrador({ token, abrirMecanico }) {
             )}
           </div>
         </>
+      )}
+      {clienteHistorico && (
+        <HistoricoCliente cliente={clienteHistorico} requisicao={requisicao} fechar={() => verHistorico(null)} />
       )}
     </section>
   );

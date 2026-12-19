@@ -7582,13 +7582,16 @@ textarea {
   }
 }
 
-/* Formulário de consulta: campos alinhados e com larguras adequadas */
+/* A largura útil da consulta varia com a orientação e as margens da tela. */
+.consulta-falha {
+  container-type: inline-size;
+}
+
 .formulario-campos {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.6fr);
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
   gap: 16px;
-  align-items: end;
-  width: 100%;
 }
 
 .formulario-campo {
@@ -7598,123 +7601,56 @@ textarea {
 }
 
 .formulario-campo label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 40px;
-  margin-bottom: 12px;
+  min-height: 28px;
+  margin-bottom: 10px;
 }
 
-.formulario-campo label svg {
-  flex-shrink: 0;
-  color: #b7f36b;
-}
-
-.formulario-campo select {
-  box-sizing: border-box;
-  width: 100%;
-  min-width: 0;
-  margin-bottom: 0;
+.formulario-campo-codigo {
+  grid-column: 1 / -1;
 }
 
 .formulario-campo-codigo .campo-pesquisa {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   width: 100%;
-  min-width: 0;
 }
 
-.formulario-campo-codigo .campo-pesquisa input {
-  box-sizing: border-box;
+.formulario-campo-codigo .campo-pesquisa :is(input, button) {
   width: 100%;
   min-width: 0;
+  padding: 10px;
   min-height: 48px;
 }
 
-.formulario-campo-codigo .campo-pesquisa button {
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 48px;
-  padding: 12px;
-  white-space: nowrap;
+@container (min-width: 24rem) {
+  .formulario-campo-codigo .campo-pesquisa {
+    grid-template-columns: minmax(0, 1fr) minmax(10rem, 1.4fr);
+  }
 }
 
-@media (max-width: 760px) {
+@container (min-width: 32rem) {
   .formulario-campos {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
-  }
-
-  .formulario-campo label {
-    min-height: auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+@container (min-width: 49rem) {
+  .formulario-campos {
+    grid-template-columns: 1fr 1.1fr 1.3fr;
+    gap: 12px;
+  }
+
+  .formulario-campo-codigo {
+    grid-column: auto;
+  }
+}
+
 @media (min-width: 761px) {
   .formulario {
     width: 100%;
     max-width: 1100px;
     box-sizing: border-box;
-  }
-}
-
-/* Alinhamento final dos campos de consulta */
-.formulario-campos {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.6fr);
-  align-items: start;
-}
-
-.formulario-campo label {
-  min-height: 28px;
-  margin-bottom: 12px;
-}
-
-.formulario-campo-codigo label {
-  min-height: 28px;
-}
-
-.formulario-campo select,
-.formulario-campo-codigo .campo-pesquisa input {
-  min-height: 48px;
-}
-
-.formulario-campo-codigo .campo-pesquisa button {
-  min-height: 48px;
-}
-
-/* Todos os campos e o botão na mesma linha */
-@media (min-width: 761px) {
-  .formulario-campos {
-    grid-template-columns:
-      minmax(130px, 0.85fr)
-      minmax(130px, 0.85fr)
-      minmax(0, 1.5fr);
-    gap: 12px;
-    align-items: end;
-  }
-
-  .formulario-campo label {
-    min-height: 28px;
-    margin-bottom: 10px;
-  }
-
-  .formulario-campo-codigo .campo-pesquisa {
-    display: grid;
-    grid-template-columns: minmax(80px, 1fr) minmax(125px, 1.5fr);
-    gap: 8px;
-  }
-
-  .formulario-campo-codigo .campo-pesquisa input,
-  .formulario-campo-codigo .campo-pesquisa button {
-    width: 100%;
-    min-width: 0;
-    min-height: 48px;
-    box-sizing: border-box;
-  }
-
-  .formulario-campo-codigo .campo-pesquisa button {
-    padding: 10px;
-    white-space: normal;
   }
 }
 
@@ -7780,18 +7716,6 @@ textarea {
     padding: 16px;
   }
 
-  .formulario-campos {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
-    width: 100%;
-  }
-
-  .formulario-campo {
-    width: 100%;
-    min-width: 0;
-  }
-
   .formulario-campo label {
     min-height: 0;
     margin-bottom: 8px;
@@ -7803,13 +7727,6 @@ textarea {
     width: 100%;
     height: 48px;
     font-size: 14px;
-  }
-
-  .formulario-campo-codigo .campo-pesquisa {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 10px;
-    width: 100%;
   }
 
   .formulario-campo-codigo .campo-pesquisa input,
@@ -9360,13 +9277,17 @@ textarea {
 .precos-cliente > p { margin: 14px 0; color: #e0eefa; line-height: 1.5; }
 
 .editor-referencias { margin: 16px 0; text-align: left; min-width: 0; }
-.editor-referencias summary {
-  border-radius: 10px;
-  padding: 14px;
-  cursor: pointer;
-  background: #16283c;
-  color: #b6ff36;
-  font-weight: 700;
+@media (max-width: 560px) {
+  .cadastros-abas.abas-cadastro-oficina {
+    display: grid;
+    grid-template-columns: 1fr 1.4fr 1fr;
+    gap: 4px;
+  }
+  .cadastros-abas.abas-cadastro-oficina button {
+    padding: 8px 3px;
+    font-size: 0.875rem;
+    min-height: 48px;
+  }
 }
 .editor-referencias select { width: 100%; min-width: 0; text-overflow: ellipsis; }
 .editor-referencias label, .editor-referencias form { min-width: 0; }
@@ -9395,4 +9316,13 @@ textarea {
 .pedido-modelo label { display: grid; gap: 8px; margin-top: 10px; }
 .pedido-modelo input { width: 100%; min-width: 0; min-height: 46px; padding: 10px; background: #0b1320; color: #fff; border: 1px solid #54718b; border-radius: 10px; }
 .pedido-modelo p { color: #d6e7fa; font-size: 0.95rem; margin: 10px 0; }
-.pedido-modelo a { display: inline-block; padding: 12px 16px; background: #b6ff36; color: #102018; font-weight: 700; text-decoration: none; border-radius: 10px; }
+.pedido-modelo a svg { flex: none; }
+.pedido-modelo a { display: inline-flex; align-items: center; justify-content: center; gap: 8px; max-width: 100%; padding: 12px 16px; background: #b6ff36; color: #102018; font-weight: 700; text-decoration: none; border-radius: 10px; }
+
+.consulta-falha > .pedido-modelo {
+  margin: 10px 0 0;
+  border-top: 1px solid var(--border);
+  padding-top: 4px;
+  overflow-wrap: anywhere;
+}
+.pedido-modelo textarea {width:100%;resize:vertical;padding:12px;border:1px solid #54718b;border-radius:10px;font:inherit;color:var(--text-h);background:var(--bg)}

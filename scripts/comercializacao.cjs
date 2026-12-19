@@ -38,7 +38,7 @@ const pessoa = (usuario) => ({
 });
 const cadastro = (n) => ({
   aparelho: require("crypto").createHash("sha256").update(n).digest("hex"),
-  oficina: { nome: n },
+  oficina: { nome: n, endereco: "Rua da Oficina " + n },
   admin: pessoa("adm" + n),
   mecanico: pessoa("mec" + n),
 });
@@ -57,6 +57,7 @@ async function api(
     },
     body: JSON.stringify(body),
   });
+  assert.match(res.headers.get("cache-control") || "", /no-store/);
   const text = await res.text();
   assert.equal(res.status, status, url + " " + text.slice(0, 90));
   return text.startsWith("{") || text.startsWith("[") ? JSON.parse(text) : null;
@@ -76,6 +77,7 @@ async function verificar() {
   );
   const login = async (login) =>
     (await api("auth/login", null, { login, senha })).token;
+  assert.equal("banco" in await api("status"), false);
   const dono = await login("dono");
   const n = "a" + Date.now(),
     m = "b" + Date.now();
@@ -145,6 +147,15 @@ async function verificar() {
       { nome: " Plácido Ricardo ", veiculo: "Bike 2" },
       201,
     );
+    const rotaHistorico = "admin/clientes/" + cliente.id + "/historico";
+    assert.deepEqual(
+      (await api("admin/clientes/" + segunda.cliente.id + "/historico", t))
+        .historico,
+      [],
+    );
+    await api(rotaHistorico, u, undefined, 404);
+    await api(rotaHistorico, v, undefined, 403);
+    await api(rotaHistorico, clienteToken, undefined, 403);
     const outroCliente = await api(
       "clientes/" + segunda.cliente.id + "/portal",
       t,
@@ -179,6 +190,7 @@ async function verificar() {
     assert.equal(portal.itens[0].mao_de_obra, undefined);
     assert.equal(portal.itens[0].materiais, undefined);
     assert.equal(portal.cliente.whatsapp, "5511988887777");
+    assert.equal(portal.cliente.endereco, "Rua da Oficina " + n);
     const lista = (await api("contato-mecanico", v)).mecanicos;
     assert.equal(lista.length, 1);
     const idMec = lista[0].id;
@@ -190,7 +202,18 @@ async function verificar() {
     assert.equal((await consultar()).direto, null);
     assert.equal((await consultar()).oficina, "5511988887777");
     await api("contato-mecanico", clienteToken, undefined, 403);
-    await api(rotaMec, t, { numero, autorizado: true }, 403, "PUT");
+    await api(rotaMec, clienteToken, { numero, autorizado: true }, 403, "PUT");
+    await api(rotaMec, u, { numero, autorizado: true }, 404, "PUT");
+    await api(rotaMec, t, { numero: "", autorizado: true }, 400, "PUT");
+    await api(rotaMec, t, { numero, autorizado: true }, 200, "PUT");
+    assert.equal((await consultar()).direto, "5511977776666");
+    const cadastroMec = (await api("admin/mecanicos", t)).mecanicos.find(
+      (m) => m.id === idMec,
+    );
+    assert.equal(cadastroMec.contato_autorizado, true);
+    assert.equal(cadastroMec.tem_whatsapp, true);
+    await api(rotaMec, t, { numero, autorizado: false }, 200, "PUT");
+    assert.equal((await consultar()).direto, null);
     await api(rotaMec, u, { numero }, 404, "PUT");
     await api("contato-mecanico/" + idOutro, v, { numero }, 403, "PUT");
     await api(rotaMec, v, { numero: "123", autorizado: true }, 400, "PUT");
@@ -203,6 +226,19 @@ async function verificar() {
     await api(url, t, registro, 400);
     await api(url, v, registro, 403);
     await api(url, t, { ...registro, mecanicoId: idMec });
+    const registros = (await api(rotaHistorico, t)).historico;
+    assert.deepEqual(
+      registros.map((s) => [s.descricao, s.mecanico, s.registrado_por]),
+      [
+        ["Freios", "mec" + n, "adm" + n],
+        ["Revisão", null, "adm" + n],
+        ["Freios", "mec" + n, "mec" + n],
+      ],
+    );
+    assert(registros.every((s) => s.veiculo === "Bike 1" && s.criado_em));
+    console.log(
+      "OK histórico administrativo, responsáveis, homônimos e isolamento por oficina",
+    );
     const recentes = (await api("portal", clienteToken)).historico;
     assert.deepEqual(
       recentes.map((s) => s.direto),
@@ -338,6 +374,19 @@ async function verificar() {
   assert(dados.usuario.restante > 86300 && dados.usuario.restante <= 86400);
   await api("modelos", null, undefined, 401);
   await api("clientes", dados.material, undefined, 401);
+  const arquivo = "biblioteca/arquivos/conteudo?material=";
+  await api(arquivo + v, null, undefined, 401);
+  await api(arquivo + dados.material, null, undefined, 400); // Sem caminho
+  for (const rota of ["admin/clientes", "Admin/clientes", "admin/mecanicos", "licencas"])
+    await api(rota, v, undefined, 403);
+  await api("admin/clientes", t);
+  await db.query(`INSERT INTO usuarios(oficina_id,nome,email,usuario,perfil,senha_hash)
+    SELECT oficina_id,'Revisor','rev@example.org','rev','revisor',senha_hash
+    FROM usuarios WHERE id=$1`, [dados.usuario.id]);
+  const rev = await login("rev");
+  await api("testes-tecnicos", rev);
+  for (const rota of ["clientes","admin/clientes","atendimentos","catalogo-oficina","licencas"])
+    await api(rota, rev, undefined, 403);
   await api("licencas", u, undefined, 403);
   const cliente = (await api("clientes", v, { nome: "Teste" }, 201)).cliente;
   assert.equal((await api("clientes", u)).clientes.length, 0);
@@ -364,6 +413,13 @@ async function verificar() {
     201,
   );
   assert.equal((await api("atendimentos", u)).atendimentos.length, 0);
+  const item = (await api("catalogo-oficina", v)).itens[0];
+  await api("catalogo-oficina/" + item.id, u, undefined, 404, "DELETE");
+  const atendimento = (await api("atendimentos", v)).atendimentos[0];
+  await api("atendimentos/" + atendimento.id + "/status", u, {status:"concluido"}, 404, "PATCH");
+  assert.deepEqual((await api("atendimentos", t)).atendimentos[0], atendimento);
+  assert.deepEqual((await api("catalogo-oficina", t)).itens[0], item);
+  console.log("OK perfis, links de materiais e isolamento de atendimentos e catálogo");
   await db.query("update oficinas set vence_em=now() where id=$1", [a.id]);
   await api("clientes", v, undefined, 402);
   await api("auth/login", null, { login: "adm" + n, senha }, 402);
@@ -438,6 +494,23 @@ async function verificar() {
     0,
   );
   console.log("OK revogação de sessões, links, reset, reativação e limite");
+  const alvo = "licencas/" + a.id;
+  await api(alvo, u, { nome:n }, 403, "DELETE");
+  await api("licencas/1", dono, { nome:"Oficina original" }, 404, "DELETE");
+  await api(alvo, dono, {nome:m}, 409, "DELETE");
+  await api("auth/acesso", t);
+  await api(alvo, dono, {nome:n}, 204, "DELETE");
+  await api(alvo, dono, {nome:n}, 404, "DELETE");
+  await api(alvo, dono, {acao:"renovar"}, 404, "PATCH");
+  await api("auth/acesso", t, undefined, 401);
+  await api("auth/acesso", u);
+  assert(!(await api("licencas", dono)).some(o=>String(o.id)===String(a.id)));
+  for(const tabela of ["usuarios","clientes","catalogo_oficina","atendimentos","servicos_cliente"]){
+    assert.equal((await db.query("SELECT 1 FROM "+tabela+" WHERE oficina_id=$1",[a.id])).rowCount,0);
+  }
+  await api("oficinas",null,{...cadastro("outranova"),aparelho:cadastro(n).aparelho},409);
+  await api("oficinas",null,{...cadastro(n),aparelho:cadastro("novoaparelho").aparelho},409);
+  console.log("OK exclusão, proteção da original, isolamento e limite de avaliação");
   console.log("OK cadastro, 24h, isolamento, expiração, renovação e bloqueio");
 }
 verificar()

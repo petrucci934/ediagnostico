@@ -26,12 +26,13 @@ function registrarPortal(app, db, editor, admin) {
   app.put("/api/contato-mecanico/:id", editor, async (req, res) => {
     const u = req.usuario;
     const proprio = u.perfil === "mecanico" && String(u.id) === req.params.id;
-    if (!proprio && (u.perfil !== "admin" || req.body?.autorizado === true))
-      return res.sendStatus(403);
+    if (!proprio && u.perfil !== "admin") return res.sendStatus(403);
     const numero = normalizarWhatsApp(req.body?.numero);
     if (
       !/^\d{1,18}$/.test(req.params.id) ||
       numero === null ||
+      (req.body?.autorizado !== undefined &&
+        typeof req.body.autorizado !== "boolean") ||
       (!numero && req.body?.autorizado === true)
     )
       return res.status(400).json({ erro: "Confira o WhatsApp com DDD." });
@@ -44,7 +45,7 @@ function registrarPortal(app, db, editor, admin) {
        RETURNING whatsapp_profissional AS numero,contato_autorizado AS autorizado`,
       [
         numero || null,
-        proprio,
+        typeof req.body?.autorizado === "boolean",
         req.body?.autorizado === true,
         req.params.id,
         u.oficina_id,
@@ -74,13 +75,32 @@ function registrarPortal(app, db, editor, admin) {
     res.set("Cache-Control", "no-store").json(contato);
   });
 
+  app.get("/api/admin/clientes/:id/historico", admin, async (req, res) => {
+    if (!/^\d{1,18}$/.test(req.params.id))
+      return res.status(400).json({ erro: "Cliente inválido." });
+    const { rows } = await db.query(
+      `SELECT s.id, s.descricao, s.veiculo, s.criado_em,
+              m.nome AS mecanico, r.nome AS registrado_por
+       FROM clientes c
+       LEFT JOIN servicos_cliente s ON s.cliente_id=c.id AND s.oficina_id=c.oficina_id
+       LEFT JOIN usuarios m ON m.id=s.mecanico_id AND m.oficina_id=c.oficina_id AND m.perfil='mecanico'
+       LEFT JOIN usuarios r ON r.id=s.profissional_id AND r.oficina_id=c.oficina_id
+       WHERE c.id=$1 AND c.oficina_id=$2
+       ORDER BY s.criado_em DESC, s.id DESC`,
+      [req.params.id, req.usuario.oficina_id],
+    );
+    if (!rows.length)
+      return res.status(404).json({ erro: "Cliente não encontrado." });
+    res.set("Cache-Control", "no-store").json({ historico: rows[0].id ? rows : [] });
+  });
+
   app.get("/api/portal", async (req, res) => {
     const u = req.usuario;
     if (u.perfil !== "cliente") return res.sendStatus(403);
     const {
       rows: [cliente],
     } = await db.query(
-      `SELECT c.nome,c.veiculo,o.whatsapp_cliente AS whatsapp FROM clientes c
+      `SELECT c.nome,c.veiculo,o.endereco,o.whatsapp_cliente AS whatsapp FROM clientes c
        JOIN oficinas o ON o.id=c.oficina_id JOIN usuarios u ON u.cliente_id=c.id
        WHERE u.id=$1 AND c.oficina_id=$2 AND u.ativo AND u.versao_sessao=$3`,
       [u.id, u.oficina_id, u.versao_sessao],
@@ -88,6 +108,7 @@ function registrarPortal(app, db, editor, admin) {
     if (!cliente) return res.sendStatus(401);
     const { rows: historico } = await db.query(
       `SELECT s.id,s.descricao,s.veiculo,s.criado_em,m.nome AS mecanico,
+       CASE WHEN m.ativo AND m.contato_autorizado THEN m.id END AS mecanico_id,
        COALESCE(m.ativo AND m.contato_autorizado,false) AS direto
        FROM servicos_cliente s LEFT JOIN usuarios m ON m.id=s.mecanico_id
        AND m.oficina_id=s.oficina_id AND m.perfil='mecanico'
@@ -246,11 +267,9 @@ function registrarPortal(app, db, editor, admin) {
             usuario = rows[0]?.usuario;
           }
           if (!usuario)
-            return res
-              .status(409)
-              .json({
-                erro: "Não há usuário disponível para essas iniciais. Fale com o suporte.",
-              });
+            return res.status(409).json({
+              erro: "Não há usuário disponível para essas iniciais. Fale com o suporte.",
+            });
         }
         acesso = { usuario, senha };
       } else if (acao === "suspender") {
@@ -282,4 +301,4 @@ function registrarPortal(app, db, editor, admin) {
     }
   });
 }
-module.exports = { registrarPortal };
+module.exports = { registrarPortal, normalizarWhatsApp };

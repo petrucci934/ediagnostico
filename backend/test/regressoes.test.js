@@ -10,7 +10,7 @@ function preparar() {
   const carregar = createRequire(arquivo);
   const rotas = [];
   const consultas = [];
-  const db = {
+  const db = Object.assign(new (require("node:events").EventEmitter)(), {
     async query(sql, valores) {
       consultas.push({ sql, valores });
       return { rows: [{ id: "1", nome: "Cliente" }], rowCount: 1 };
@@ -18,9 +18,9 @@ function preparar() {
     async connect() {
       throw new Error("Banco indisponível");
     },
-  };
-  const app = { use() {}, listen() {} };
-  for (const metodo of ["get", "post", "put", "delete", "patch"]) {
+  });
+  const app = { disable() {}, listen() {} };
+  for (const metodo of ["get", "post", "put", "delete", "patch", "use"]) {
     app[metodo] = (urls, ...handlers) => {
       for (const url of [urls].flat()) rotas.push({ metodo, url, handlers });
     };
@@ -43,6 +43,7 @@ function preparar() {
     console: { log() {}, error() {} },
   });
   return {
+    db,
     consultas,
     rota(metodo, url) {
       const rota = rotas.find((r) => r.metodo === metodo && r.url === url);
@@ -123,7 +124,7 @@ test("Rotas administrativas e comuns compartilham os handlers de clientes", () =
     const admin = api.rota(metodo, `/api/admin/clientes${sufixo}`);
     assert.equal(comum.handlers.at(-1), admin.handlers.at(-1));
     const res = resposta();
-    admin.handlers[1](
+    api.rota("use", "/api/admin").handlers[0](
       { path: `/api/admin/clientes${sufixo}`, usuario: { perfil: "mecanico" } },
       res,
       () => assert.fail("Acesso administrativo liberado"),
@@ -269,4 +270,12 @@ test('exclusão de mecânico exige administrador e limita a remoção ao perfil 
   assert.equal(res.statusCode, 204);
   assert.match(api.consultas.at(-1).sql, /perfil = 'mecanico'/);
   assert.deepEqual(Array.from(api.consultas.at(-1).valores), ['7','12']);
+});
+
+test("falha de conexão ociosa não interrompe a próxima consulta", async () => {
+  const api = preparar();
+  api.db.emit("error", Object.assign(new Error("desconectado"), { code: "ECONNRESET" }));
+  const res = resposta();
+  await api.rota("get", "/api/status").handlers.at(-1)({}, res);
+  assert.equal(res.body.status, "conectado");
 });

@@ -1,3 +1,4 @@
+import ContatoTabela from "./ContatoTabela";
 import { servicos, referenciasOficina } from "./referenciasOficina.js";
 import { Fragment, useState } from "react";
 import {
@@ -92,7 +93,7 @@ function obterServicosReferencia(revisao) {
   return servicos.filter((servico) => nomes.has(servico.nome));
 }
 
-function TabelaPrecosNeon({ usuario, itens }) {
+function TabelaPrecosNeon({ usuario, itens, escolher }) {
   const [filtroAno, setFiltroAno] = useState("todos");
   const [ordem, setOrdem] = useState("mes");
 
@@ -233,7 +234,7 @@ function TabelaPrecosNeon({ usuario, itens }) {
                 {revisao.nome.replace("Revisão ", "")}
               </span>
 
-              <strong className="nome-revisao-neon">{revisao.nome}</strong>
+              <strong className="nome-revisao-neon"><ContatoTabela item={revisao} escolher={escolher} /></strong>
 
               <span className="prazo-revisao-neon">
                 <CalendarDays size={17} aria-hidden="true" />
@@ -343,7 +344,7 @@ function TabelaPrecosNeon({ usuario, itens }) {
                     </tr>
                   )}
                   <tr>
-                    <th scope="row">{servico.nome}</th>
+                    <th scope="row"><ContatoTabela item={servico} escolher={escolher} /></th>
                     <td>{servico.descricao}</td>
                     <td>{servico.minutos} min</td>
                     <td>{moeda(servico.preco)}</td>
@@ -363,7 +364,7 @@ function TabelaPrecosNeon({ usuario, itens }) {
 
               <article className="servico-cartao-neon">
                 <div className="servico-cartao-conteudo">
-                  <h5>{servico.nome}</h5>
+                  <h5><ContatoTabela item={servico} escolher={escolher} /></h5>
                   <p>{servico.descricao}</p>
                 </div>
 

@@ -118,3 +118,46 @@
   color: inherit;
   text-decoration: underline;
 }
+
+dialog.guia-perfil {
+  width: min(94vw, 560px);
+  max-height: 90dvh;
+  margin: auto;
+  padding: 0;
+  background: #101e30;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  overscroll-behavior: contain;
+}
+.guia-perfil::backdrop { background: #020812cc; }
+.guia-perfil .entrada { width: 100%; margin: 0; padding: 22px 20px 0; }
+.guia-perfil h1 { font-size: clamp(24px, 6vw, 32px); }
+.guia-perfil details { border-bottom: 1px solid var(--border); }
+.guia-perfil summary { cursor: pointer; padding: 16px 0; font-weight: 600; line-height: 1.45; }
+.guia-perfil summary::marker, .guia-perfil summary small, .guia-perfil li::marker { color: var(--accent); }
+.guia-perfil summary small { display: block; padding-left: 18px; }
+.guia-perfil ol { padding-left: 24px; margin: 0; color: #d6e7fa; }
+.guia-perfil li { line-height: 1.55; margin-bottom: 10px; }
+.guia-perfil .passo { cursor: pointer; border: 0; align-items: center; }
+.guia-perfil footer { position: sticky; bottom: 0; background: #101e30; padding: 6px 0 16px; }
+.guia-perfil :focus-visible { scroll-margin-bottom: 90px; }
+
+.entrada a.solicitar-liberacao {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.solicitar-liberacao svg { flex: none; }
+
+.confirmacao-email {
+  margin-top: 8px;
+  border-top: 1px solid var(--border);
+  padding-top: 20px;
+}
+.confirmacao-email input[inputmode="numeric"] {
+  text-align: center;
+  letter-spacing: 0.3em;
+  font-variant-numeric: tabular-nums;
+}
+.confirmacao-email small { display:block; margin: 8px 0 14px; color: var(--text); }

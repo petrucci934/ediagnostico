@@ -1,0 +1,72 @@
+dialog.historico-cliente {
+  width: min(92vw, 560px);
+  max-height: 85dvh;
+  margin: auto;
+  padding: 0 20px 20px;
+  background: #101e30;
+  color: #f2f7ff;
+  border: 1px solid #465971;
+  border-radius: 16px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
+.historico-cliente::backdrop {
+  background: #020812bf;
+}
+.historico-cliente header {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 18px 0;
+  background: #101e30;
+  border-bottom: 1px solid #34475d;
+}
+.historico-cliente header span {
+  color: #b3f36b;
+  font-weight: 650;
+}
+.historico-cliente h2,
+.historico-cliente h3 {
+  margin: 5px 0;
+  color: inherit;
+  text-align: left;
+}
+.historico-cliente button {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid #526983;
+  background: #0c1727;
+  color: inherit;
+  border-radius: 10px;
+  font: inherit;
+  cursor: pointer;
+}
+.historico-cliente ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.historico-cliente li {
+  padding: 16px 0;
+}
+.historico-cliente li + li {
+  border-top: 1px solid #34475d;
+}
+.historico-cliente dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 16px;
+  margin: 12px 0 0;
+}
+.historico-cliente time,
+.historico-cliente dt {
+  color: #b6cde5;
+  font-size: 0.925rem;
+}
+.historico-cliente dd {
+  margin: 0;
+}

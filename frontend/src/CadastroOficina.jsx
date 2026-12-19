@@ -1,3 +1,8 @@
+import CodigoEmail from "./CodigoEmail";
+import { caixaSimulada } from "./caixaSimulada";
+import EnderecoOficina from "./EnderecoOficina";
+import IconeWhatsApp from "./IconeWhatsApp";
+import { linkLiberacaoAvaliacao } from "./whatsappUtils";
 import { reais } from "./mensalidade";
 import { useEffect, useState } from "react";
 import CampoSenha from "./CampoSenha";
@@ -21,12 +26,15 @@ const descricoes = [
 ];
 
 export default function CadastroOficina({ entrar, bloquear }) {
+  const [confirmarEmail, exigirCodigo] = useState(false);
+  const [destinatario, enviadoPara] = useState("");
+  const [codigo, digitarCodigo] = useState("");
   const [preco, definirPreco] = useState("");
   useEffect(() => {
     const controle = new AbortController();
     fetch("/api/assinatura", { signal: controle.signal, cache: "no-store" })
       .then(r => r.ok ? r.json() : null)
-      .then(d => { if (!controle.signal.aborted) definirPreco(reais(d?.centavos)); })
+      .then(d => { if (!controle.signal.aborted) { definirPreco(reais(d?.centavos)); exigirCodigo(d?.confirmarEmail === true); } })
       .catch(() => {});
     return () => controle.abort();
   }, []);
@@ -65,9 +73,51 @@ export default function CadastroOficina({ entrar, bloquear }) {
       </label>
     );
   }
+  const podeLiberarDemo = import.meta.env.DEV && etapa === 3 &&
+    typeof window.abrirLiberacaoDemo === "function" &&
+    erro?.startsWith("Este celular já iniciou uma avaliação");
+
+  async function liberarDemo() {
+    aguardar(true);
+    try {
+      const liberada = await window.abrirLiberacaoDemo(dados.admin.email.trim());
+      if (liberada) {
+        definirSuporte(null);
+        avisar("Avaliação autorizada. Toque em Iniciar 24 horas grátis dentro de uma hora para concluir o cadastro.");
+      }
+    } finally {
+      aguardar(false);
+    }
+  }
+
+  const confirmar = etapa === 3 && confirmarEmail;
+  const email = dados.admin.email?.trim().toLowerCase();
+  const enviado = confirmar && destinatario === email;
+  async function solicitarCodigo() {
+    if (ocupado) return;
+    aguardar(true);
+    avisar("");
+    try {
+      const aparelho = (await aparelhoAndroid.identificar()).chave;
+      const r = await fetch("/api/oficinas/codigo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, aparelho }),
+      });
+      if (!r.ok) return avisar((await r.json()).erro);
+      enviadoPara(email);
+      digitarCodigo("");
+      avisar(caixaSimulada() ? "" : "Código enviado. Confira a caixa de entrada e a pasta de spam.");
+    } catch {
+      avisar("Não foi possível solicitar o código. Confira a conexão e use o aplicativo Android atualizado.");
+    } finally {
+      aguardar(false);
+    }
+  }
   async function enviar(e) {
     e.preventDefault();
     if (ocupado) return;
+    if (confirmar && !enviado) return solicitarCodigo();
     if (etapa >= 0 && etapa < 3) return ir(etapa + 1);
     aguardar(true);
     definirSuporte(null);
@@ -86,16 +136,23 @@ export default function CadastroOficina({ entrar, bloquear }) {
       const res = await fetch(cadastro ? "/api/oficinas" : "/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(cadastro ? { oficina, admin, mecanico, aparelho } : login),
+        body: JSON.stringify(cadastro ? { oficina, admin, mecanico, aparelho, codigo } : login),
       });
       const resultado = await res.json();
       if (res.status === 402) return bloquear(resultado);
       if (!res.ok) {
-        if (cadastro && /^https:\/\/wa\.me\/\d+$/.test(resultado.suporte))
-          definirSuporte(resultado.suporte);
+        if (resultado.confirmarEmail) exigirCodigo(true);
+        if (cadastro && res.status === 409) {
+          const destino = import.meta.env.DEV && resultado.erro?.startsWith("Este celular já iniciou uma avaliação")
+            ? window.suporteAvaliacaoDemo || resultado.suporte
+            : resultado.suporte;
+          definirSuporte(linkLiberacaoAvaliacao(destino, oficina.nome, admin.email));
+        }
         return avisar(resultado.erro);
       }
       if (cadastro) {
+        enviadoPara("");
+        digitarCodigo("");
         salvar({
           oficina: {},
           admin: {},
@@ -166,10 +223,7 @@ export default function CadastroOficina({ entrar, bloquear }) {
                   required: false,
                   maxLength: 40,
                 })}
-                {campo("endereco", "Endereço", {
-                  required: false,
-                  maxLength: 250,
-                })}
+                <EnderecoOficina valor={atual.endereco} alterar={atualizar} />
                 <label>
                   Logotipo (PNG, JPG ou WebP até 40 KB)
                   <input
@@ -256,19 +310,58 @@ export default function CadastroOficina({ entrar, bloquear }) {
                   </button>
                 </div>
               ))}
-            {erro && <p role="status">{erro}</p>}
-            {suporte && (
-              <a href={suporte} target="_blank" rel="noreferrer">Falar com o suporte no WhatsApp</a>
+            {confirmar && (
+              <section className="confirmacao-email">
+                <strong>Confirme o e-mail do administrador</strong>
+                {caixaSimulada() ? (
+                  <p>Na demonstração, o código aparece somente em <b>E-mails de teste</b>. Nenhuma mensagem é enviada para a caixa pessoal.</p>
+                ) : <p>{enviado ? "Código enviado para " : "Vamos enviar um código para "}<b>{email}</b>.</p>}
+                {enviado && <>
+                  <CodigoEmail valor={codigo} alterar={digitarCodigo} />
+                  <small>Válido por 10 minutos. Use o código mais recente.</small>
+                  <button type="button" disabled={ocupado} onClick={solicitarCodigo}>Reenviar código</button>
+                </>}
+              </section>
             )}
-            <button className="principal-acesso" disabled={ocupado}>
+            {erro && <p role="status">{erro}</p>}
+            {podeLiberarDemo && (
+              <button type="button" disabled={ocupado} onClick={liberarDemo}>
+                Abrir liberação do Super Administrador
+              </button>
+            )}
+            {suporte && (
+              <>
+                <a className="principal-acesso solicitar-liberacao" href={suporte}
+                  target="_blank" rel="noopener noreferrer">
+                  <IconeWhatsApp />
+                  Solicitar liberação pelo WhatsApp
+                </a>
+                <p>
+                  {podeLiberarDemo
+                    ? "O botão abre o WhatsApp real do suporte. Use dados fictícios e confira a mensagem sem enviar."
+                    : "Confira o nome da oficina e o e-mail do administrador na mensagem e envie pelo WhatsApp."}{" "}
+                  Mantenha esta tela aberta. Após a autorização, volte aqui e conclua o cadastro em até uma hora.
+                </p>
+              </>
+            )}
+            {podeLiberarDemo && (
+              <button type="button" disabled={ocupado} onClick={() => ir(-2)}>
+                Voltar ao início
+              </button>
+            )}
+            {!podeLiberarDemo && <button className={suporte ? "" : "principal-acesso"} disabled={ocupado}>
               {ocupado
                 ? "Aguarde…"
-                : etapa === 3
+                : confirmar && !enviado
+                  ? (caixaSimulada() ? "Gerar código de teste" : "Enviar código por e-mail")
+                : suporte
+                  ? "Concluir cadastro após liberação"
+                  : etapa === 3
                   ? "Iniciar 24 horas grátis"
                   : etapa === -1
                     ? "Entrar"
                     : "Continuar"}
-            </button>
+            </button>}
             <button
               type="button"
               disabled={ocupado}

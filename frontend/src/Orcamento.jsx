@@ -1,3 +1,4 @@
+import { linhasEndereco } from "./enderecoOficina";
 import { useEffect, useRef, useState } from "react";
 import { lerRascunho, salvarRascunho } from "./orcamentoRascunho.js";
 import "./Orcamento.css";
@@ -319,7 +320,7 @@ Tecnologia e precisão para cuidar do seu veículo elétrico.`;
               {oficina.plano !== "original" && <>
                 {oficina.logo && <img src={oficina.logo} width="64" alt="" />}
                 <strong>{oficina.oficina}</strong>
-                <p>{[oficina.cnpj,oficina.telefone,oficina.endereco].filter(Boolean).join(" · ")}</p>
+                <p>{[oficina.cnpj,oficina.telefone,...linhasEndereco(oficina.endereco)].filter(Boolean).join(" · ")}</p>
               </>}
               <h3>Resumo do orçamento</h3>
               <p>Confira os valores e os itens selecionados.</p>

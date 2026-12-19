@@ -230,10 +230,10 @@ function CadastrosOficina({ abaInicial = "clientes", token, usuario }) {
       <span className="etiqueta">ÁREA DO MECÂNICO</span>
       <h1>Cadastros da oficina</h1>
       {!usuario.superAdmin && <ContatoMecanico id={usuario.id} />}
-      <p>Organize seus clientes e o catálogo de serviços e peças.</p>
+      <p>Gerencie clientes, serviços, peças e preços de revisões.</p>
 
       <div
-        className="cadastros-abas"
+        className="cadastros-abas abas-cadastro-oficina"
         role="tablist"
         aria-label="Cadastros da oficina"
       >
@@ -254,6 +254,15 @@ function CadastrosOficina({ abaInicial = "clientes", token, usuario }) {
           onClick={() => setAba("itens")}
         >
           Serviços e peças ({itens.length})
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={aba === "precos"}
+          className={aba === "precos" ? "ativa" : ""}
+          onClick={() => setAba("precos")}
+        >
+          Revisões/<wbr />Mão de obra
         </button>
       </div>
 
@@ -402,11 +411,16 @@ function CadastrosOficina({ abaInicial = "clientes", token, usuario }) {
             )}
           </div>
         </>
-      ) : (
-        <>
+      ) : aba === "precos" ? (
+        <div role="tabpanel" aria-label="Revisões/Mão de obra">
+          {carregandoItens && <p role="status">Carregando catálogo…</p>}
+          {erroItens && <p role="alert" className="cadastro-erro">{erroItens}</p>}
           {!carregandoItens && !erroItens && (
             <EditorReferencias usuario={usuario} itens={itens} atualizar={setItens} />
           )}
+        </div>
+      ) : (
+        <>
           <form className="cadastro-formulario" onSubmit={salvarItem}>
             <h2>
               {itemEditando

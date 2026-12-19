@@ -1,0 +1,33 @@
+.minha-oficina {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.minha-oficina fieldset.cadastro-formulario {
+  margin: 0;
+  min-width: 0;
+  width: 100%;
+  text-align: left;
+  align-items: start;
+}
+.minha-oficina :is(label, input, .cadastro-campo-senha) {
+  min-width: 0;
+  max-width: 100%;
+}
+.minha-oficina :is(small, p) {
+  grid-column: 1/-1;
+  line-height: 1.5;
+}
+.minha-oficina img {
+  width: 90px;
+  height: 64px;
+  object-fit: contain;
+}
+.minha-oficina input[readonly] {
+  opacity: 0.78;
+}
+@media (max-width: 680px) {
+  .minha-oficina fieldset.cadastro-formulario {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

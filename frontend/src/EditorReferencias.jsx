@@ -37,9 +37,9 @@ export default function EditorReferencias({ usuario, itens, atualizar }) {
   }
 
   return (
-    <details className="editor-referencias">
-      <summary>Editar preços de serviços e revisões</summary>
+    <div className="editor-referencias">
       <form className="cadastro-formulario" onSubmit={salvar}>
+        <h2>Editar preços de serviços e revisões</h2>
         <p>A hora de referência é {moeda.format(hora)}. O preço salvo substitui a sugestão apenas nesta oficina.</p>
         <label>Serviço ou revisão
           <select required disabled={ocupado} value={nome} onChange={e => {
@@ -65,6 +65,6 @@ export default function EditorReferencias({ usuario, itens, atualizar }) {
         </>}
         {mensagem && <p role="status">{mensagem}</p>}
       </form>
-    </details>
+    </div>
   );
 }

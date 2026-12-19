@@ -15,3 +15,10 @@ test("pedido de modelo preserva os termos e só abre o contato configurado", () 
   assert.equal(linkModelo("https://example.org","","X"),"");
   assert.equal(linkModelo("https://wa.me/5511999999999",""," "),"");
 });
+
+test("o link do WhatsApp principal leva apenas o texto com a observação", () => {
+  const url = new URL(linkModelo("https://wa.me/5511999999999", "Marca", "X+2", "  Freio & motor?  "));
+  assert.equal(url.pathname, "/5511999999999");
+  assert.deepEqual([...url.searchParams.keys()], ["text"]);
+  assert.match(url.searchParams.get("text"), /Modelo: X\+2\nFreio & motor\?\n/);
+});

@@ -136,7 +136,7 @@ cd android
 
 Esse comando de frontend exclui vídeos e PDFs dos recursos copiados para o Android, preservando os originais e as imagens da interface. O APK fica em `frontend/android/app/build/outputs/apk/debug/app-debug.apk`. Vídeos e PDFs precisam de conexão com o servidor. Endereço local só funciona na mesma rede; para distribuição externa, configure a API com HTTPS. `npm run build` continua sendo a compilação web normal; para Android use sempre `build:android` antes de compilar o APK.
 
-A recuperação de senha requer `FRONTEND_URL`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER` e `SMTP_PASS` no ambiente do backend; use `SMTP_SECURE=true` quando exigido pelo servidor de e-mail. A hospedagem do frontend deve encaminhar `/redefinir-senha` para `index.html`, preservando a query string, e `/api` para o backend.
+O fluxo comercial usa Google Apps Script conforme a seção de e-mails de cadastro e licença. Para usar SMTP explicitamente, a recuperação de senha requer `FRONTEND_URL`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER` e `SMTP_PASS` no ambiente do backend; use `SMTP_SECURE=true` quando exigido pelo servidor de e-mail. A hospedagem do frontend deve encaminhar `/redefinir-senha` para `index.html`, preservando a query string, e `/api` para o backend.
 
 Novos serviços adicionados na precificação são gravados na API e ficam disponíveis no orçamento. Os serviços antigos armazenados apenas no navegador são preservados; eles não são importados automaticamente para evitar duplicação. Para utilizá-los no orçamento, cadastre-os no catálogo compartilhado.
 
@@ -146,7 +146,7 @@ Execute `npm test` na pasta `backend/` para as verificações de regressão. Ela
 
 A lista de mecânicos permite excluir uma conta mediante confirmação. Somente administradores podem usar a exclusão; contas de outros perfis não são removidas por essa rota. Se houver histórico vinculado que impeça a exclusão, use Desativar.
 
-No login do perfil Administrador, “Esqueci minha senha” solicita o e-mail cadastrado e chama `POST /api/auth/admin/recuperacao-senha`. A solicitação considera apenas administradores ativos, responde sem confirmar a existência do e-mail e limita novas solicitações durante um minuto. O link expira em 30 minutos e usa a tela existente de redefinição. Configure FRONTEND_URL e SMTP no backend; o endereço do frontend deve ser acessível no dispositivo em que o e-mail será aberto.
+No login do perfil Administrador, “Esqueci minha senha” solicita o e-mail cadastrado e chama `POST /api/auth/admin/recuperacao-senha`. A solicitação considera apenas administradores ativos, responde sem confirmar a existência do e-mail e limita novas solicitações durante um minuto. O link expira em 30 minutos e usa a tela existente de redefinição. O link de recuperação precisa apontar para uma página acessível no dispositivo do administrador.
 
 ## Oficinas, primeiro acesso e licenças
 
@@ -173,7 +173,7 @@ Abra **Cadastrar minha oficina**. Informe o nome e, se quiser, CNPJ, telefone, e
 
 No perfil do proprietário, abra **Licenças**. Confira o Pix externamente antes de escolher **Renovar por 1 mês**. Cada confirmação acrescenta um mês ao vencimento ou à data atual se já expirou. A renovação também remove a suspensão. **Acrescentar 1 dia** preserva a suspensão. Remover uma suspensão não renova um prazo vencido.
 
-O servidor exige conexão e valida o prazo em cada consulta protegida. A avaliação vale por cadastro. Não há validação de titularidade de e-mail ou CNPJ, nem identificação de dispositivo para impedir outro cadastro com dados diferentes. Antes de abrir o cadastro ao público, configure limites de requisições no serviço de hospedagem e defina como validar a identidade das oficinas.
+O servidor exige conexão e valida o prazo em cada consulta protegida. A avaliação é limitada por aparelho Android e e-mail. A exceção concedida pelo Super Administrador vale para um cadastro por até uma hora. Com os e-mails automáticos ativos, o servidor também exige a confirmação do endereço do administrador. O CNPJ continua opcional.
 
 ### Segurança das contas e sessões
 
@@ -228,7 +228,20 @@ Aplique `backend/migrations/20261218_portal_cliente.sql` uma vez na base já exi
 
 Depois da migração do portal, aplique `backend/migrations/20261218_contato_mecanico.sql` antes de atualizar a API. Em uma base nova, use o schema completo. Os contatos começam desativados. A migração associa serviços anteriores apenas quando quem registrou é um mecânico da própria oficina.
 
-- O administrador pode cadastrar o número em **Mecânicos → WhatsApp profissional**. A troca pelo administrador cancela a autorização do número anterior.
+- O administrador pode cadastrar o número em **Mecânicos → WhatsApp profissional**. Com a permissão do mecânico, marque a autorização e salve. Ao editar o número, a opção é desmarcada para que o novo contato seja confirmado.
 - Na própria conta, o mecânico abre **Cadastros da oficina → WhatsApp profissional**, confere o número com DDD, marca ou desmarca a autorização e salva.
 - Ao lançar o serviço, o administrador seleciona o responsável ou mantém o atendimento com a oficina. Na conta do mecânico, o vínculo é automático.
 - O cliente usa **Meus serviços** para tirar dúvidas sobre cada atendimento. Se o contato estiver indisponível, pode usar o WhatsApp da oficina, quando configurado. **Solicitar orçamento** usa exclusivamente o número comercial. Desativar o contato não apaga conversas ou números já salvos no WhatsApp.
+
+### E-mails de cadastro e licença
+
+Para testar os cinco fluxos sem enviar mensagens reais, siga [a demonstração isolada](scripts/demonstracao/README.md). O código é obrigatório no servidor quando EMAIL_OFICINAS=true. A configuração padrão preserva os clientes antigos até a atualização conjunta do aplicativo e da API.
+
+Para uma implantação futura, aplique backend/migrations/20261218_email_oficinas.sql em bases existentes, atualize o aplicativo e configure o transporte antes de habilitar EMAIL_OFICINAS=true. O horário das mensagens é o de Brasília.
+
+1. No projeto comercial do Google Apps Script, prepare a versão de `backend/google/Recuperacao.gs` com o escopo único de envio definido em `backend/google/appsscript.json`. Confira a conta proprietária, o endereço de recuperação e a propriedade privada `EMAIL_SIGNING_KEY`. Use a implantação comercial, sem copiar os scripts de teste nem os destinatários fixos.
+2. No servidor, configure `EMAIL_TRANSPORTE=google`, `GOOGLE_MAIL_URL` com a URL terminada em `/exec` e a mesma `EMAIL_SIGNING_KEY` de pelo menos 32 caracteres. Nunca use variáveis VITE para esses valores. Ative `EMAIL_OFICINAS=true` apenas depois de confirmar que o app aceita códigos. Com o fluxo ativo, a falta da configuração Google impede a inicialização em vez de usar outra conta SMTP. SMTP exige escolha explícita e ausência de GOOGLE_MAIL_URL.
+3. Teste com `bash scripts/testar-comercializacao.sh`. A primeira parte usa a API, PostgreSQL temporário e o código do Apps Script com MailApp simulado. Ela força uma resposta perdida no envio de boas-vindas e verifica a repetição sem duplicata. O cache do Google reduz duplicatas em novas tentativas por até seis horas, sujeito à disponibilidade do cache.
+4. Se o processo web puder dormir, configure um agendador externo para executar `npm run emails:processar` no backend a cada cinco minutos com o mesmo ambiente. Esse comando processa até 25 mensagens por execução. A consulta usa bloqueio de linhas para convivência com o processo web.
+
+A fila verifica a cada minuto as avaliações não suspensas nas últimas duas horas. A API ou o agendador precisa estar em execução para o envio pontual. A renovação manual pelo Super Administrador representa a confirmação do Pix. O app não verifica movimentações bancárias. As notificações pendentes têm até seis tentativas, com intervalo mínimo de dois minutos. Para verificar falhas, consulte os registros sem enviado_em com tentativas >= 6 em emails_oficina.

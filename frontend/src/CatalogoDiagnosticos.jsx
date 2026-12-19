@@ -19,8 +19,8 @@ export default function CatalogoDiagnosticos({ onConsultar }) {
         <span className="etiqueta">REFERÊNCIAS DE DIAGNÓSTICO · EM TESTE</span>
         <h2 id="dg-catalogo-titulo">Encontre o código. Confira o sistema.</h2>
         <p>
-          14 fichas de Xiaomi, Ninebot e Bafang. A compatibilidade deve ser
-          confirmada por modelo.
+          {catalogoDiagnosticos.length} fichas de New E-Bike, Xiaomi, Ninebot e
+          Bafang. Confirme a compatibilidade com o seu modelo.
         </p>
       </header>
       <div className="dg-filtros">

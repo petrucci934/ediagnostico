@@ -25,8 +25,17 @@ test("aplica a classificação por fabricante e código sem validar automaticame
     "bafang-04",
     "bafang-21",
   ];
-  assert.equal(catalogoDiagnosticos.length, criticos.length + avisos.length);
+  assert.equal(
+    catalogoDiagnosticos.length,
+    criticos.length + avisos.length + 1,
+  );
   for (const item of catalogoDiagnosticos) {
+    if (item.fabricante === "New E-Bike") {
+      const [linha] = resultadoCatalogo(item).resultados;
+      assert.equal(linha.severity, "unknown");
+      assert.equal(linha.severity_reference_url, null);
+      continue;
+    }
     assert.ok(criticos.includes(item.id) || avisos.includes(item.id));
     const esperado = criticos.includes(item.id) ? "critical" : "warning";
     const linhas = resultadoCatalogo(item).resultados;

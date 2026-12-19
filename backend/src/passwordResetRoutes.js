@@ -11,7 +11,7 @@ module.exports = function registrarRotasRecuperacao({
   bcrypt,
 }) {
   function emailConfigurado() {
-    if (process.env.GOOGLE_MAIL_URL) return google.configurado(process.env);
+    if (google.usarGoogle(process.env)) return google.configurado(process.env);
     return [
       "FRONTEND_URL",
       "SMTP_HOST",
@@ -40,7 +40,7 @@ module.exports = function registrarRotasRecuperacao({
     );
 
     try {
-      if (process.env.GOOGLE_MAIL_URL) {
+      if (google.usarGoogle(process.env)) {
         await google.enviarGoogle(usuario.email, token);
         return;
       }

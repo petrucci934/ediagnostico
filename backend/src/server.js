@@ -3,6 +3,15 @@ require("dotenv").config();
 const express = require("express");
 const { Pool } = require("pg");
 const app = express();
+app.disable("x-powered-by");
+app.use("/api", (_req, res, next) => {
+  res.set({
+    "Cache-Control": "no-store",
+    "Referrer-Policy": "no-referrer",
+    "X-Content-Type-Options": "nosniff",
+  });
+  next();
+});
 const PORT = process.env.PORT || 3000;
 const { configuracaoBanco, origensAdicionais, raizMateriais } = require("./configHospedagem");
 
@@ -72,7 +81,9 @@ if (!process.env.JWT_SECRET) {
 async function autenticarToken(req, res, next) {
   if (req.usuario) return next();
   const arquivo = req.path === "/api/biblioteca/arquivos/conteudo";
-  const cabecalho = req.headers.authorization || (arquivo && req.query.material ? "Bearer " + req.query.material : "");
+  const porLink = arquivo && !req.headers.authorization;
+  const cabecalho = porLink && typeof req.query.material === "string"
+    ? "Bearer " + req.query.material : req.headers.authorization;
 
   if (!cabecalho || !cabecalho.startsWith("Bearer ")) {
     return res.status(401).json({
@@ -92,7 +103,12 @@ async function autenticarToken(req, res, next) {
   }
 
   try {
-    if (payload.uso && (payload.uso !== "material" || !arquivo)) return res.sendStatus(401);
+    if (typeof payload.sub !== "string" || !/^[1-9]\d*$/.test(payload.sub) ||
+        !Number.isSafeInteger(payload.exp) || !Number.isSafeInteger(payload.versao) ||
+        (porLink && payload.uso !== "material") ||
+        (payload.uso !== undefined && (payload.uso !== "material" || !arquivo))) {
+      return res.sendStatus(401);
+    }
     const usuario = await acesso(db, payload.sub);
     if (!usuario || usuario.versao_sessao !== payload.versao) {
       return res.status(401).json({erro:"Sessão encerrada. Entre novamente."});
@@ -157,6 +173,10 @@ function exigirAdmin(req, res, next) {
 
 // Conexão com o PostgreSQL
 const db = new Pool(configuracaoBanco(process.env));
+// O pg remove a conexão ociosa com falha. Sem listener, o evento encerra o processo.
+db.on("error", (erro) => {
+  console.error("Conexão ociosa do PostgreSQL interrompida", erro.code);
+});
 
 require("./versaoApk").registrarVersao(app, db, autenticarToken);
 registrarOficinas(app,db,autenticarToken);
@@ -166,6 +186,9 @@ app.use((req,res,next)=>{
   return autenticarToken(req,res,next);
 });
 
+// O próprio Express aplica a mesma regra de caminho das rotas, inclusive nos aliases.
+app.use("/api/admin", exigirAdmin);
+require("./minhaOficina")(app, db);
 require("./portalCliente").registrarPortal(app,db,exigirEditor,exigirAdmin);
 registrarRotasBiblioteca({ app, db, autenticarToken, exigirEditor });
 registrarRotasConhecimento({ app, db, autenticarToken, exigirEditor });
@@ -314,7 +337,8 @@ app.get(
   async (req, res) => {
     try {
       const resultado = await db.query(
-        `SELECT id, nome, email, usuario, ativo, criado_em
+        `SELECT id, nome, email, usuario, ativo, criado_em, contato_autorizado,
+              whatsapp_profissional IS NOT NULL AS tem_whatsapp
        FROM usuarios WHERE perfil = 'mecanico' AND oficina_id=$1 ORDER BY nome, id`, [req.usuario.oficina_id],
       );
       res.json({ mecanicos: resultado.rows });
@@ -376,6 +400,9 @@ app.put(
         ? req.body.email.trim().toLowerCase()
         : "";
     const ativo = req.body?.ativo;
+    const login = req.body?.usuario;
+    if (login !== undefined && (typeof login !== "string" || !/^[a-zA-Z0-9._-]{1,80}$/.test(login.trim())))
+      return res.status(400).json({erro:"Use letras sem acentos, números, ponto, hífen ou sublinhado no login."});
     const senha = typeof req.body?.senha === "string" ? req.body.senha : "";
     if (
       !nome ||
@@ -397,6 +424,10 @@ app.put(
         valores.push(await bcrypt.hash(senha, 12));
         sql = `UPDATE usuarios SET nome = $1, email = $2, ativo = $3, senha_hash = $6
              WHERE id = $4 AND oficina_id=$5 AND perfil = 'mecanico'`;
+      }
+      if (login !== undefined) {
+        valores.push(login.trim());
+        sql = sql.replace("SET nome", `SET usuario = $${valores.length}, nome`);
       }
       const resultado = await db.query(
         `${sql} RETURNING id, nome, email, usuario, ativo, criado_em`,
@@ -429,17 +460,11 @@ app.delete("/api/admin/mecanicos/:id", autenticarToken, exigirAdmin, async (req,
   }
 });
 
-function exigirAcessoClientes(req, res, next) {
-  return req.path.startsWith("/api/admin/")
-    ? exigirAdmin(req, res, next)
-    : exigirEditor(req, res, next);
-}
-
 // Clientes compartilhados entre mecânicos e administrador.
 app.get(
   ["/api/clientes", "/api/admin/clientes"],
   autenticarToken,
-  exigirAcessoClientes,
+  exigirEditor,
   async (req, res) => {
     try {
       const resultado = await db.query(
@@ -456,7 +481,7 @@ app.get(
 app.post(
   ["/api/clientes", "/api/admin/clientes"],
   autenticarToken,
-  exigirAcessoClientes,
+  exigirEditor,
   async (req, res) => {
     const nome = typeof req.body?.nome === "string" ? req.body.nome.trim() : "";
 
@@ -489,7 +514,7 @@ app.post(
 app.put(
   ["/api/clientes/:id", "/api/admin/clientes/:id"],
   autenticarToken,
-  exigirAcessoClientes,
+  exigirEditor,
   async (req, res) => {
     const nome = typeof req.body?.nome === "string" ? req.body.nome.trim() : "";
 
@@ -528,7 +553,7 @@ app.put(
 app.delete(
   ["/api/clientes/:id", "/api/admin/clientes/:id"],
   autenticarToken,
-  exigirAcessoClientes,
+  exigirEditor,
   async (req, res) => {
     try {
       const resultado = await db.query("DELETE FROM clientes WHERE id = $1 AND oficina_id=$2", [
@@ -842,12 +867,11 @@ app.get("/", (req, res) => {
 app.get("/api/status", async (req, res) => {
   try {
     const resultado = await db.query(
-      "SELECT NOW() AS horario, current_database() AS banco",
+      "SELECT NOW() AS horario",
     );
 
     res.json({
       status: "conectado",
-      banco: resultado.rows[0].banco,
       horario: resultado.rows[0].horario,
     });
   } catch (erro) {
@@ -1882,10 +1906,11 @@ app.get(
            r.decision,
            r.justification
          FROM technical_test_reviews r
-         JOIN usuarios u ON u.id = r.reviewer_id
-         WHERE r.technical_test_id = $1
+         JOIN technical_tests tt ON tt.id = r.technical_test_id
+         JOIN usuarios u ON u.id = r.reviewer_id AND u.oficina_id = tt.oficina_id
+         WHERE r.technical_test_id = $1 AND tt.oficina_id = $2
          ORDER BY r.id DESC`,
-        [id],
+        [id, req.usuario.oficina_id],
       );
 
       return res.json({

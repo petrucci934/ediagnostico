@@ -6,6 +6,11 @@ import {
 // Catálogo de avaliação da branch: não escreve no PostgreSQL.
 // Descrições próprias. Uma referência de modelo não valida outros veículos.
 const fontes = {
+  "New E-Bike": {
+    titulo: "Manual Mcezdy LCD-H6C · fios (pág. 2), UART (pág. 3) e códigos (pág. 4)",
+    url: "https://manuals.plus/m/ccc3ff23fa2d42dd97df8fc10a4d7bd9d9334e6971c3ae86733febe77e23b80c",
+    modelo: "Painel H6C · controladora KZW048025A-AJ035-EBA216",
+  },
   Xiaomi: {
     titulo: "Xiaomi · FAQ Electric Scooter 5 Plus · códigos de erro",
     url: "https://www.mi.com/ng/support/faq/details/KA-570964/",
@@ -25,6 +30,14 @@ const fontes = {
 
 // Campos: fabricante, código, falha, componente, causas documentadas, conferência inicial.
 const entradas = [
+  [
+    "New E-Bike",
+    "E010",
+    "Possível falha de comunicação entre painel e controladora",
+    "Comunicação",
+    "Mau contato, fio rompido ou curto no chicote são hipóteses. Se houve troca de peças, confira a compatibilidade do protocolo.",
+    "Desligue a bicicleta e desconecte a bateria.",
+  ],
   [
     "Xiaomi",
     "10",
@@ -155,7 +168,8 @@ export const catalogoDiagnosticos = entradas.map(
       gravidade:
         classificacaoGravidade[`${fabricante.toLowerCase()}-${codigo}`] ||
         "unknown",
-      referenciaGravidade,
+      referenciaGravidade:
+        fabricante === "New E-Bike" ? null : referenciaGravidade,
       fabricante,
       codigo,
       descricao: erro10Xiaomi
@@ -196,6 +210,7 @@ export const catalogoDiagnosticos = entradas.map(
 
 export function normalizarFabricanteCatalogo(valor = "") {
   const nome = valor.trim().toLowerCase();
+  if (nome.replace(/[ -]/g, "") === "newebike") return "new e-bike";
   return ["segway", "segway-ninebot", "segway ninebot", "ninebot"].includes(
     nome,
   )
@@ -213,7 +228,7 @@ export function filtrarCatalogo({
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "")
       .toLowerCase();
-  const termo = normalizar(busca.trim());
+  const termo = normalizar(busca.trim()).replace(/^e\s*0?10$/, "e010");
   return catalogoDiagnosticos.filter(
     (item) =>
       (!fabricante ||
@@ -221,6 +236,7 @@ export function filtrarCatalogo({
           normalizarFabricanteCatalogo(item.fabricante)) &&
       (!componente || item.componente === componente) &&
       (!termo ||
+        item.codigo.toLowerCase() === termo ||
         (/^\d+$/.test(termo)
           ? Number(item.codigo) === Number(termo)
           : normalizar(
@@ -250,8 +266,8 @@ export function resultadoCatalogo(item) {
         component_type: item.componente,
         verification_status: "pending",
         severity: item.gravidade,
-        severity_origin: "external_reference",
-        severity_reference_url: item.referenciaGravidade.url,
+        severity_origin: item.referenciaGravidade ? "external_reference" : null,
+        severity_reference_url: item.referenciaGravidade?.url ?? null,
         source_title: item.roteiro.fonte,
         source_url: item.roteiro.url,
       },

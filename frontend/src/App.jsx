@@ -1,5 +1,7 @@
+import Rodape from "./Rodape";
+import IconeWhatsApp from "./IconeWhatsApp";
 import PedidoModelo from "./PedidoModelo";
-import { ehReferencia } from "./referenciasOficina.js";
+import TabelaCliente from "./TabelaCliente";
 import AcessoOficina from "./AcessoOficina";
 import { chaveOficina } from "./oficina.js";
 import { comportamentoRolagem } from "./preferenciasInterface.js";
@@ -27,13 +29,8 @@ import CatalogoDiagnosticos from "./CatalogoDiagnosticos";
 import { catalogoDiagnosticos, filtrarCatalogo, resultadoCatalogo } from "./catalogoDiagnosticos";
 import { atualizarHistorico, validarHistorico, restaurarFiltrosHistorico } from "./historicoConsultas.js";
 import RedefinirSenha from "./RedefinirSenha";
-import Precificacao from "./Precificacao";
-import Orcamento from "./Orcamento";
-import CadastrosOficina from "./CadastrosOficina";
-import Administrador from "./Administrador";
 import PrimeiroAcessoAdmin from "./PrimeiroAcessoAdmin";
 import TrilhaConhecimento, { CardTrilhaConhecimento } from "./TrilhaConhecimento";
-import TabelaPrecosNeon from "./TabelaPrecosNeon";
 import { obterMenuPrincipal, itemMenuAtivo, agruparMenuPrincipal } from "./menuPrincipal";
 import videosBiblioteca from "./data/videos-biblioteca.json";
 import { MaterialModeloMoto, nomesModelosYoyo } from "./ModelosMoto";
@@ -47,6 +44,23 @@ import useListaConsulta from "./useListaConsulta.js";
 import EstadoListaConsulta from "./EstadoListaConsulta.jsx";
 import { buscarRespostaCodigo, mensagemFalhaConsulta } from "./listasConsulta.js";
 
+function telaSobDemanda(importar) {
+  const Tela = lazy(() => importar().catch(() => ({
+    default: function FalhaAoAbrir() {
+      return <section role="alert">Não foi possível carregar esta tela. Confira sua conexão.{" "}
+        <button type="button" onClick={() => window.location.reload()}>Recarregar aplicativo</button>
+      </section>;
+    },
+  })));
+  return function TelaSobDemanda(props) {
+    return <Suspense fallback={<p role="status">Carregando tela…</p>}><Tela {...props} /></Suspense>;
+  };
+}
+
+const Administrador = telaSobDemanda(() => import("./Administrador"));
+const CadastrosOficina = telaSobDemanda(() => import("./CadastrosOficina"));
+const Precificacao = telaSobDemanda(() => import("./Precificacao"));
+const Orcamento = telaSobDemanda(() => import("./Orcamento"));
 const BibliotecaTextos = lazy(() => import("./BibliotecaTextos"));
 
 function Carrossel({ className, children, label }) {
@@ -87,6 +101,7 @@ function Carrossel({ className, children, label }) {
     if (pausado || pausaManual || movimentoReduzido || quantidade < 2) return undefined;
 
     const timer = window.setInterval(() => {
+      if (document.hidden) return;
       setIndiceAtivo((indice) =>
         quantidade > 2
           ? indice >= quantidade - 2
@@ -766,19 +781,7 @@ function BotaoWhatsApp() {
         {aberto ? (
           <span className="whatsapp-fechar">×</span>
         ) : (
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            viewBox="0 0 32 32"
-            width="32"
-            height="32"
-            aria-hidden="true"
-            focusable="false"
-          >
-            <path
-              fill="currentColor"
-              d="M16 2.7a13.1 13.1 0 0 0-11.2 20L3 29.3l6.8-1.8A13.1 13.1 0 1 0 16 2.7Zm0 23.8a10.7 10.7 0 0 1-5.4-1.5l-.4-.2-4 1.1 1.1-3.9-.3-.4A10.7 10.7 0 1 1 16 26.5Zm5.9-8c-.3-.2-1.8-.9-2.1-1s-.5-.2-.7.2-.8 1-1 1.2-.3.2-.6.1a8.8 8.8 0 0 1-2.6-1.6 9.8 9.8 0 0 1-1.8-2.2c-.2-.3 0-.5.2-.7l.5-.6c.2-.2.2-.4.3-.6s0-.4 0-.6-.7-1.7-1-2.3-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4s-1.2 1.2-1.2 2.9 1.2 3.3 1.4 3.5 2.4 3.8 5.9 5.2c.8.3 1.4.5 2 .6.8.2 1.5.2 2 .1.6-.1 1.9-.8 2.1-1.5s.3-1.3.2-1.5-.3-.2-.6-.4Z"
-            />
-          </svg>
+          <IconeWhatsApp tamanho={32} />
         )}
       </button>
     </div>
@@ -789,39 +792,7 @@ function PrecosDaOficina({ usuario }) {
   const { itens, carregando, erro, tentarNovamente } = useListaConsulta(
     "/api/catalogo-oficina", "itens", "os serviços da oficina",
   );
-  const servicos = itens.filter((item) => item.tipo === "servico" && !ehReferencia(item));
-  return (
-    <>
-    <section className="precos-cliente" aria-label="Serviços da oficina">
-      <h2>Serviços da oficina</h2>
-      <small>{usuario.oficina} · Oficina #{usuario.oficina_id}</small>
-      {carregando ? (
-        <p role="status">Carregando serviços…</p>
-      ) : erro ? (
-        <div role="alert">
-          <p>{erro}</p>
-          <button type="button" onClick={tentarNovamente}>Tentar novamente</button>
-        </div>
-      ) : servicos.length > 0 ? (
-        <dl>
-          {servicos.map(({ id, nome, categoria, preco }) => (
-            <div key={id}>
-              <dt>{nome}{categoria && <small>{categoria}</small>}</dt>
-              <dd>{Number(preco).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</dd>
-            </div>
-          ))}
-        </dl>
-      ) : null}
-      {!carregando && !erro && (
-        <nav className="atalhos-precos" aria-label="Consultar preços">
-          <a href="#servicos-individuais">Serviços individuais</a>
-          <a href="#plano-revisoes">Plano de revisões</a>
-        </nav>
-      )}
-    </section>
-    {!carregando && !erro && <TabelaPrecosNeon usuario={usuario} itens={itens} />}
-    </>
-  );
+  return <TabelaCliente usuario={usuario} itens={itens} carregando={carregando} erro={erro} tentarNovamente={tentarNovamente} />;
 }
 
 function App({prazo,suporte,usuarioLogado,token,sair,abrirGuia,abrirLicencas,trocarArea}) {
@@ -832,17 +803,20 @@ function App({prazo,suporte,usuarioLogado,token,sair,abrirGuia,abrirLicencas,tro
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState("");
   const [sugestoes, setSugestoes] = useState([]);
-  const listaFabricantes = useListaConsulta("/api/fabricantes", "fabricantes", "fabricantes");
+  const [telaAtual,setTelaAtual] = useState(perfil === "admin" ? "administracao" : perfil === "mecanico" ? "testes" : "diagnostico");
+  const [abaTeste, setAbaTeste] = useState("biblioteca");
+  const diagnostico = telaAtual === "diagnostico";
+  const novoTeste = telaAtual === "testes" && abaTeste === "novo-teste";
+  const listaFabricantes = useListaConsulta("/api/fabricantes", "fabricantes", "fabricantes", diagnostico);
   const fabricantes = listaFabricantes.itens;
   const [fabricanteSelecionado, setFabricanteSelecionado] = useState("");
-  const listaModelos = useListaConsulta("/api/modelos", "modelos", "modelos");
+  const listaModelos = useListaConsulta("/api/modelos", "modelos", "modelos", diagnostico || novoTeste);
   const modelos = listaModelos.itens;
   const [modeloSelecionado, setModeloSelecionado] = useState("");
   const [procedimentos, setProcedimentos] = useState([]);
   const [estadoProcedimentos, setEstadoProcedimentos] = useState("carregando");
   const [contextoDiagnostico, setContextoDiagnostico] = useState({});
   const consultaAtualRef = useRef(0);
-  const [telaAtual,setTelaAtual] = useState(perfil === "admin" ? "administracao" : perfil === "mecanico" ? "testes" : "diagnostico");
   const [filtroStatus, setFiltroStatus] = useState("todos");
   const [atendimentos, setAtendimentos] = useState([]);
   const [menuAberto, setMenuAberto] = useState(false);
@@ -889,7 +863,6 @@ function App({prazo,suporte,usuarioLogado,token,sair,abrirGuia,abrirLicencas,tro
   }, []);
   const [carregandoAtendimentos, setCarregandoAtendimentos] = useState(false);
   const [erroAtendimentos, setErroAtendimentos] = useState("");
-  const [abaTeste, setAbaTeste] = useState("biblioteca");
   const [abaCadastroInicial, setAbaCadastroInicial] = useState("clientes");
   const [abaCliente, setAbaCliente] = useState("falhas");
   const [codigoAmpliado, setCodigoAmpliado] = useState(null);
@@ -922,12 +895,18 @@ function App({prazo,suporte,usuarioLogado,token,sair,abrirGuia,abrirLicencas,tro
     try { localStorage.setItem(chaveHistorico, JSON.stringify(historico)); } catch { /* Mantém o histórico em memória quando o navegador bloqueia armazenamento. */ }
   }, [historico,chaveHistorico]);
 
+  const consultaTestes = useRef(null);
+  const consultaCodigos = useRef(null);
   const carregarTestes = useCallback(async () => {
+    consultaTestes.current?.abort();
+    consultaTestes.current = new AbortController();
+    const { signal } = consultaTestes.current;
     setCarregandoTestes(true);
     setErroTestes("");
 
     try {
       const resposta = await fetch("/api/testes-tecnicos", {
+        signal,
         headers: {
           Authorization: `Bearer ${token}`,
         },
@@ -938,26 +917,33 @@ function App({prazo,suporte,usuarioLogado,token,sair,abrirGuia,abrirLicencas,tro
         throw new Error(dados.erro || "Não foi possível carregar os testes.");
       }
 
-      setTestesTecnicos(dados.testes || []);
+      if (!signal.aborted) setTestesTecnicos(dados.testes || []);
     } catch (erro) {
-      setErroTestes(erro.message);
+      if (!signal.aborted) setErroTestes(erro.message);
     } finally {
-      setCarregandoTestes(false);
+      if (!signal.aborted) setCarregandoTestes(false);
     }
   }, [token]);
 
   useEffect(() => {
     if (
-      (perfil === "mecanico" && telaAtual === "testes") ||
+      (perfil === "mecanico" && telaAtual === "testes" && ["novo-teste", "historico-testes"].includes(abaTeste)) ||
       (perfil === "revisor" && telaAtual === "revisao")
     ) {
       // A carga é assíncrona e atualiza estado quando a resposta chegar.
       // eslint-disable-next-line react-hooks/set-state-in-effect
       carregarTestes();
     }
-  }, [perfil, telaAtual, carregarTestes]);
+    return () => {
+      consultaTestes.current?.abort();
+    };
+  }, [perfil, telaAtual, abaTeste, carregarTestes]);
+
+  // O formulário persiste entre abas. Preserve a consulta até trocar o modelo ou sair.
+  useEffect(() => () => consultaCodigos.current?.abort(), []);
 
   async function carregarCodigosTeste(modeloId) {
+    consultaCodigos.current?.abort();
     setCodigosTeste([]);
     setFormTeste((anterior) => ({
       ...anterior,
@@ -966,18 +952,20 @@ function App({prazo,suporte,usuarioLogado,token,sair,abrirGuia,abrirLicencas,tro
     }));
 
     if (!modeloId) return;
+    consultaCodigos.current = new AbortController();
+    const { signal } = consultaCodigos.current;
 
     try {
-      const resposta = await fetch(`/api/modelos/${modeloId}/codigos`);
+      const resposta = await fetch(`/api/modelos/${modeloId}/codigos`, { signal });
       const dados = await resposta.json();
 
       if (!resposta.ok) {
         throw new Error(dados.erro || "Não foi possível carregar os códigos.");
       }
 
-      setCodigosTeste(dados.codigos || []);
+      if (!signal.aborted) setCodigosTeste(dados.codigos || []);
     } catch (erro) {
-      setErroTestes(erro.message);
+      if (!signal.aborted) setErroTestes(erro.message);
     }
   }
 
@@ -1110,7 +1098,7 @@ function App({prazo,suporte,usuarioLogado,token,sair,abrirGuia,abrirLicencas,tro
       const dados = await resposta.json();
       if (consultaId !== consultaAtualRef.current) return;
       if (resposta.status === 404) {
-        const referencias = /^\d+$/.test(codigoDigitado) && !modeloId
+        const referencias = /^(?:\d+|E\s*0?10)$/i.test(codigoDigitado) && !modeloId
           ? filtrarCatalogo({ busca: codigoDigitado, fabricante: fabricante?.name || "" })
           : [];
         if (referencias.length === 1) {
@@ -1263,7 +1251,7 @@ function App({prazo,suporte,usuarioLogado,token,sair,abrirGuia,abrirLicencas,tro
                     {ehMecanico ? "Voltar à administração" : "Abrir área do mecânico"}
                   </button>
                 )}
-                <button type="button" onClick={abrirGuia}>Guia de primeiro acesso</button>
+                {["admin", "mecanico"].includes(usuarioLogado.perfil) && <button type="button" onClick={() => { setMenuPerfilAberto(false); abrirGuia(); }}>Guia de primeiro acesso</button>}
                 {usuarioLogado.superAdmin && <button type="button" onClick={abrirLicencas}>Licenças</button>}
                 {perfil === "mecanico" && <button type="button" onClick={()=>{
                   setPerfilEscolhido(ehCliente ? "" : "cliente");
@@ -1383,67 +1371,11 @@ function App({prazo,suporte,usuarioLogado,token,sair,abrirGuia,abrirLicencas,tro
                     <PrecosDaOficina usuario={usuarioLogado} />
                   </div>
 
-                  <section className="beneficios-moto">
-                    <header className="beneficios-cabecalho">
-                      <span className="etiqueta">MANUTENÇÃO PREVENTIVA</span>
-                      <h2>Por que revisar sua moto elétrica?</h2>
-                      <p>
-                        A manutenção periódica protege você, sua moto e sua
-                        garantia.
-                      </p>
-                    </header>
-
-                    <div className="beneficios-grid">
-                      <article className="beneficio-card">
-                        <span className="beneficio-icone" aria-hidden="true">
-                          🛡️
-                        </span>
-                        <h3>Protege sua garantia</h3>
-                        <p>
-                          A manutenção periódica conforme as orientações do
-                          fabricante ajuda a preservar a garantia do veículo.
-                        </p>
-                      </article>
-
-                      <article className="beneficio-card">
-                        <span className="beneficio-icone" aria-hidden="true">
-                          🔋
-                        </span>
-                        <h3>Prolonga a vida da bateria</h3>
-                        <p>
-                          Verificações regulares ajudam a identificar problemas
-                          que podem comprometer a bateria.
-                        </p>
-                      </article>
-
-                      <article className="beneficio-card">
-                        <span className="beneficio-icone" aria-hidden="true">
-                          🚦
-                        </span>
-                        <h3>Garante sua segurança</h3>
-                        <p>
-                          Mantenha freios, pneus, luzes e suspensão em boas
-                          condições para uma pilotagem mais segura.
-                        </p>
-                      </article>
-
-                      <article className="beneficio-card">
-                        <span className="beneficio-icone" aria-hidden="true">
-                          💰
-                        </span>
-                        <h3>Evita gastos maiores</h3>
-                        <p>
-                          Pequenos ajustes preventivos podem evitar falhas e
-                          reparos mais caros no futuro.
-                        </p>
-                      </article>
-                    </div>
-                  </section>
                 </>
               )}
 
               {(!ehCliente || abaCliente === "falhas") && (
-                <form className="formulario" onSubmit={consultarCodigo}>
+                <form className="formulario consulta-falha" onSubmit={consultarCodigo}>
                   <div className="formulario-campos">
                     <div className="formulario-campo">
                       <label htmlFor="fabricante">Fabricante do veículo</label>
@@ -1461,7 +1393,7 @@ function App({prazo,suporte,usuarioLogado,token,sair,abrirGuia,abrirLicencas,tro
                             setModeloSelecionado("");
                           }}
                         >
-                          <option value="">{listaFabricantes.carregando ? "Carregando fabricantes..." : listaFabricantes.erro ? "Fabricantes indisponíveis" : fabricantes.length ? "Selecione um fabricante" : "Nenhum fabricante disponível"}</option>
+                          <option value="">{listaFabricantes.carregando ? "Carregando fabricantes..." : listaFabricantes.erro ? "Fabricantes indisponíveis" : fabricantes.length ? "Escolha a marca" : "Sem fabricantes"}</option>
 
                           {fabricantes.map((fabricante) => (
                             <option key={fabricante.id} value={fabricante.id}>
@@ -1488,7 +1420,7 @@ function App({prazo,suporte,usuarioLogado,token,sair,abrirGuia,abrirLicencas,tro
                           disabled={!fabricanteSelecionado || listaModelos.carregando || Boolean(listaModelos.erro)}
                           aria-describedby={listaModelos.carregando || listaModelos.erro ? "modelos-estado" : undefined}
                         >
-                          <option value="">{listaModelos.carregando ? "Carregando modelos..." : listaModelos.erro ? "Modelos indisponíveis" : !fabricanteSelecionado ? "Selecione o fabricante primeiro" : modelos.some(m => String(m.manufacturer_id) === String(fabricanteSelecionado)) ? "Selecione um modelo" : "Nenhum modelo disponível para este fabricante"}</option>
+                          <option value="">{listaModelos.carregando ? "Carregando modelos..." : listaModelos.erro ? "Modelos indisponíveis" : !fabricanteSelecionado ? "Escolha a marca antes" : modelos.some(m => String(m.manufacturer_id) === String(fabricanteSelecionado)) ? "Escolha o modelo" : "Sem modelos"}</option>
 
                           {modelos
                             .filter(
@@ -1504,11 +1436,6 @@ function App({prazo,suporte,usuarioLogado,token,sair,abrirGuia,abrirLicencas,tro
                         </select>
                       </div>
                       <EstadoListaConsulta id="modelos-estado" {...listaModelos} nome="modelos" />
-                      {!listaModelos.erro && !listaModelos.carregando && (
-                        <PedidoModelo key={fabricanteSelecionado} suporte={suporte}
-                          marca={fabricantes.find(f => String(f.id) === fabricanteSelecionado)?.name}
-                          aberto={Boolean(fabricanteSelecionado) && !modelos.some(m => String(m.manufacturer_id) === fabricanteSelecionado)} />
-                      )}
                     </div>
 
                     <div className="formulario-campo formulario-campo-codigo">
@@ -1537,6 +1464,12 @@ function App({prazo,suporte,usuarioLogado,token,sair,abrirGuia,abrirLicencas,tro
                     Digite o código exibido no painel ou no sistema de
                     diagnóstico.
                   </small>
+
+                  {!listaModelos.erro && !listaModelos.carregando && (
+                    <PedidoModelo key={fabricanteSelecionado} suporte={suporte}
+                      marca={fabricantes.find(f => String(f.id) === fabricanteSelecionado)?.name}
+                      aberto={Boolean(fabricanteSelecionado) && !modelos.some(m => String(m.manufacturer_id) === fabricanteSelecionado)} />
+                  )}
                 </form>
               )}
 
@@ -1587,7 +1520,7 @@ function App({prazo,suporte,usuarioLogado,token,sair,abrirGuia,abrirLicencas,tro
 
               {(!ehCliente || abaCliente === "falhas") && (
                 <details className="dg-catalogo-secao" key={resultado ? "com-resultado" : "sem-resultado"}>
-                  <summary>Explorar catálogo de códigos · 14 fichas</summary>
+                  <summary>Explorar catálogo de códigos · {catalogoDiagnosticos.length} fichas</summary>
                   <CatalogoDiagnosticos onConsultar={registrarReferenciaNoHistorico} />
                 </details>
               )}
@@ -2091,7 +2024,7 @@ function App({prazo,suporte,usuarioLogado,token,sair,abrirGuia,abrirLicencas,tro
           )}
         {(perfil === "admin" || usuarioLogado?.perfil === "admin") &&
           !usuarioLogado?.deve_trocar_credenciais &&
-          telaAtual === "administracao" && <Administrador token={token} abrirMecanico={trocarArea} />}
+          telaAtual === "administracao" && <Administrador token={token} abrirMecanico={trocarArea} superAdmin={usuarioLogado.superAdmin === true} mensalidade={usuarioLogado.mensalidade} />}
         {ehMecanico && telaAtual === "precificacao" && (
           <Precificacao usuario={usuarioLogado} token={token} />
         )}
@@ -2512,9 +2445,7 @@ function App({prazo,suporte,usuarioLogado,token,sair,abrirGuia,abrirLicencas,tro
             onFechar={() => setCodigoAmpliado(null)}
           />
         )}
-        <footer className="rodape">
-          <p>App criado por <strong>Petrucci Lucena de Carvalho</strong></p>
-        </footer>
+        <Rodape />
       </main>
 
       <BotaoWhatsApp />

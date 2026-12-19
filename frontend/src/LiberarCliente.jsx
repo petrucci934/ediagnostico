@@ -71,19 +71,20 @@ export function WhatsAppCliente() {
   );
 }
 
-export function ContatoMecanico({ id }) {
+export function ContatoMecanico({ id, conta, aoSalvar }) {
   const [dados, definir] = useState(null);
   const [mensagem, avisar] = useState("");
   const [ocupado, aguardar] = useState(false);
   async function carregar(e) {
     if (!e.currentTarget.open) return;
+    definir(null);
     aguardar(true);
     avisar("");
     try {
       const lista = await solicitar("/api/contato-mecanico", "GET");
-      const conta = lista.mecanicos.find((m) => String(m.id) === String(id));
-      if (!conta) throw Error("Abra o cadastro usando a conta do mecânico.");
-      definir({ ...conta, proprio: lista.proprio });
+      const registro = lista.mecanicos.find((m) => String(m.id) === String(id));
+      if (!registro) throw Error("Abra o cadastro usando a conta do mecânico.");
+      definir({ ...registro, proprio: lista.proprio });
     } catch (erro) {
       avisar(erro.message);
     } finally {
@@ -97,9 +98,10 @@ export function ContatoMecanico({ id }) {
     try {
       const resultado = await solicitar("/api/contato-mecanico/" + id, "PUT", {
         numero: dados.numero || "",
-        autorizado: dados.proprio ? dados.autorizado : undefined,
+        autorizado: dados.autorizado,
       });
       definir({ ...dados, ...resultado });
+      aoSalvar?.(resultado);
       avisar(
         resultado.autorizado
           ? "Contato direto autorizado."
@@ -113,7 +115,20 @@ export function ContatoMecanico({ id }) {
   }
   return (
     <details className="contato-mecanico" onToggle={carregar}>
-      <summary>WhatsApp profissional</summary>
+      <summary>
+        WhatsApp profissional
+        {conta && (
+          <small className="estado-contato">
+            {!conta.ativo
+              ? "Conta inativa"
+              : !conta.tem_whatsapp
+                ? "Sem número"
+                : conta.contato_autorizado
+                  ? "Contato autorizado"
+                  : "Contato desativado"}
+          </small>
+        )}
+      </summary>
       {dados && (
         <form onSubmit={salvar}>
           <label>
@@ -132,25 +147,24 @@ export function ContatoMecanico({ id }) {
               }}
             />
           </label>
-          {dados.proprio ? (
-            <label>
-              <input
-                type="checkbox"
-                disabled={ocupado || !dados.numero}
-                checked={dados.autorizado}
-                onChange={(e) => {
-                  definir({ ...dados, autorizado: e.target.checked });
-                  avisar("");
-                }}
-              />{" "}
-              Autorizo meus clientes a ver este número no WhatsApp e falar
-              comigo sobre os serviços que realizei.
-            </label>
-          ) : (
-            <p>
-              Somente o mecânico pode autorizar o contato. Alterar o número
-              desativa a autorização anterior.
-            </p>
+          <label className="autorizar-contato">
+            <input
+              type="checkbox"
+              disabled={ocupado || !dados.numero}
+              checked={dados.autorizado}
+              onChange={(e) => {
+                definir({ ...dados, autorizado: e.target.checked });
+                avisar("");
+              }}
+            />{" "}
+            {dados.proprio
+              ? "Autorizo meus clientes a ver este número no WhatsApp e falar comigo sobre os serviços que realizei."
+              : "Autorizar os clientes atendidos por este mecânico a falar com ele pelo WhatsApp."}
+          </label>
+          {!dados.proprio && (
+            <small>
+              Confirme com o mecânico antes de liberar o número profissional.
+            </small>
           )}
           <button type="submit" disabled={ocupado}>
             Salvar contato profissional
@@ -257,8 +271,8 @@ export default function LiberarCliente({ cliente }) {
         {acesso ? (
           <section>
             <p>
-              Entregue estes dados somente ao cliente. A senha de oito números aparece uma única
-              vez e deve ser trocada no primeiro acesso.
+              Entregue estes dados somente ao cliente. A senha de oito números
+              aparece uma única vez e deve ser trocada no primeiro acesso.
             </p>
             <p>
               Usuário <strong>{acesso.usuario}</strong>

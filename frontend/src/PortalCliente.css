@@ -49,37 +49,101 @@ dialog.liberar-cliente {
   font: 600 18px monospace;
   color: #b3f36b;
 }
-.portal-cliente > strong {
-  color: var(--accent);
+
+.principal.portal-cliente {
+  padding-top: 24px;
+  overflow-wrap: anywhere;
 }
-.portal-cliente details {
-  border-top: 1px solid var(--border);
+.portal-topo,
+.portal-contatos {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  text-align: left;
 }
-.portal-cliente summary {
+.portal-topo p,
+.portal-veiculo {
+  margin: 4px 0;
+  color: var(--text);
+}
+.portal-cliente .portal-veiculo {
+  margin: 0 0 22px;
+}
+.portal-contatos {
+  align-items: start;
+  margin-bottom: 20px;
+}
+.portal-contatos > * {
+  flex: 1 1 230px;
+}
+.portal-topo button,
+.portal-atualizar,
+.portal-contatos a,
+.contato-servico button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 16px;
+  min-height: 46px;
   cursor: pointer;
-  padding: 18px 0;
-  font-weight: 650;
-  font-size: 18px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--text-h);
+  background: var(--bg);
+  border: 1px solid #526983;
+  border-radius: 10px;
+  text-decoration: none;
 }
-.portal-cliente summary::marker {
+.portal-contatos a,
+.contato-servico button {
+  width: 100%;
+}
+.portal-contatos button:not(:disabled) {
+  background: #b3f36b;
+  color: #101e30;
+  border-color: #b3f36b;
+}
+.contato-servico button:disabled {
+  cursor: default;
+  color: var(--text);
+}
+.contato-servico small {
+  display: block;
+  margin-top: 6px;
+  color: var(--text);
+}
+.portal-historico {
+  text-align: left;
+  border-block: 1px solid var(--border);
+  margin: 0 0 20px;
+}
+.portal-historico summary {
+  cursor: pointer;
+  padding: 14px 0;
+  font-weight: 650;
+}
+.portal-historico summary::marker {
   color: var(--accent);
 }
-.entrada.portal-cliente article {
+.portal-historico article {
+  display: grid;
   grid-template-columns: 1fr auto;
   gap: 6px 12px;
   padding: 14px 0;
-  font-variant-numeric: tabular-nums;
+  border-top: 1px solid var(--border);
 }
-.portal-cliente article small {
-  grid-column: 1/-1;
-  color: var(--text);
-  font-size: 15px;
-}
-.portal-cliente article span {
-  color: var(--accent);
-}
+.portal-historico article small,
 .contato-servico {
   grid-column: 1/-1;
+}
+.portal-historico .contato-servico button {
+  margin-top: 8px;
+}
+.portal-atualizar {
+  margin: 16px auto;
 }
 .contato-mecanico {
   max-width: 28rem;
@@ -129,3 +193,133 @@ dialog.liberar-cliente {
 .contato-mecanico button:disabled {
   opacity: 0.6;
 }
+.contato-mecanico .estado-contato {
+  display: block;
+  margin: 3px 0 0 16px;
+  color: var(--text);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+.contato-mecanico .autorizar-contato {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  color: var(--text-h);
+  cursor: pointer;
+}
+.contato-mecanico .autorizar-contato input {
+  flex: 0 0 20px;
+  margin: 2px 0 0;
+}
+
+.portal-cliente button.contato-tabela {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.contato-tabela svg {
+  flex-shrink: 0;
+  color: #b3f36b;
+}
+.portal-cliente .contato-tabela:hover {
+  text-decoration: underline;
+}
+.portal-cliente .contato-tabela:focus-visible {
+  outline: 2px solid #b3f36b;
+}
+.portal-cliente
+  :is(.precos-cliente dl > div, .servico-cartao-neon, tr):has(.contato-tabela) {
+  position: relative;
+}
+.portal-cliente
+  :is(.precos-cliente, .servicos-individuais-neon)
+  .contato-tabela::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+dialog.pedido-servico {
+  width: min(92vw, 460px);
+  max-height: 86dvh;
+  margin: auto;
+  padding: 22px;
+  background: #101e30;
+  color: #f2f7ff;
+  border: 1px solid #526983;
+  border-radius: 16px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.pedido-servico::backdrop {
+  background: #020812bf;
+}
+.pedido-servico h2 {
+  margin: 0;
+  font-size: 1.3rem;
+  text-align: left;
+}
+.pedido-servico p {
+  white-space: pre-line;
+  line-height: 1.55;
+  margin: 16px 0;
+  color: #d7e6f5;
+}
+.pedido-servico .contato-servico button:not(:disabled) {
+  color: #101e30;
+  background: #b3f36b;
+  margin-top: 12px;
+}
+.pedido-servico small {
+  display: block;
+  color: #b6cde5;
+  margin-top: 6px;
+}
+.pedido-servico .cancelar-pedido {
+  width: 100%;
+  border: 1px solid #526983;
+  border-radius: 10px;
+  margin-top: 16px;
+  min-height: 44px;
+  background: #0c1727;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+@media print {
+  .contato-tabela svg,
+  .pedido-servico,
+  .portal-contatos {
+    display: none;
+  }
+}
+.portal-cliente .ver-pedido, .pedido-servico .cancelar-pedido.adicionar-itens {
+  background: #b3f36b;
+  color: #101e30;
+  font-weight: 700;
+  cursor: pointer;
+}
+.portal-cliente .ver-pedido {
+  position: fixed;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(92vw, 420px);
+  min-height: 48px;
+  border: none;
+  border-radius: 12px;
+  z-index: 10;
+  box-shadow: 0 4px 18px #02081299;
+}
+.portal-cliente:has(.ver-pedido) { padding-bottom: 90px; }
+.portal-cliente .contato-tabela[aria-checked=true] { color: #b3f36b; }
+@media print { .portal-cliente .ver-pedido {display:none;} }

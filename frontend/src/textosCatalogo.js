@@ -1,6 +1,23 @@
-// Redação própria baseada nas referências oficiais indicadas em cada ficha.
+// Redação própria baseada nas referências indicadas em cada ficha.
 // As conferências visuais de triagem não substituem procedimentos de oficina.
 export const textosCatalogo = {
+  "new e-bike-E010": {
+    aplicabilidade:
+      "No LCD-H6C, E10 indica falha na recepção de dados via UART. E11 indica falha no envio. A equivalência com E010 nesta New E-Bike ainda precisa de confirmação. Confira a versão do painel e a etiqueta da controladora.",
+    sintomas:
+      "No registro observado, o painel H6C liga e exibe E010 com a bicicleta parada. A controladora KZW048025A-AJ035-EBA216 indica 48 V, corrente máxima de 25 ± 1 A e proteção de baixa tensão de 38 ± 1 V.",
+    verificacoes: [
+      "Desligue a bicicleta e desconecte a bateria antes de manusear os conectores.",
+      "Inspecione o cabo entre o painel e a controladora. Procure fios prensados, oxidação, pinos tortos e encaixes soltos.",
+      "Confira a sequência do cabo do painel no manual (pág. 2). O fio 1 é vermelho (VCC, alimentação do painel), o 2 é azul (K, alimentação da controladora) e o 3 é preto (GND, terra).",
+      "No painel, o fio 4 é verde (RX, recepção) e o 5 é amarelo (TX, transmissão). Para E10, verifique primeiro o caminho do sinal que chega ao RX do painel.",
+      "Na oficina, desconecte as duas pontas do chicote. Com o circuito sem energia e os terminais identificados, teste a continuidade de cada fio e verifique se há curto entre condutores independentes.",
+    ],
+    observacao:
+      "A sequência do manual vale para o cabo do painel. Ela não confirma a posição dos pinos na controladora. Conectores vedados podem ocultar as cores. Não aplique 48 V em RX ou TX.",
+    proximoPasso:
+      "Se o erro persistir, confirme a pinagem e o protocolo com o fornecedor antes de testar outro painel compatível. O código sozinho não identifica a peça defeituosa.",
+  },
   "xiaomi-14": {
     sintomas:
       "Código 14: leitura do acelerador fora da condição esperada na partida.",

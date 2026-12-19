@@ -1,6 +1,14 @@
-import { useEffect, useState } from "react";
+import { LocalizacaoOficina } from "./EnderecoOficina";
+import {
+  contatosDaTabela,
+  mensagemPedido,
+  chaveServico,
+  totalPedido,
+} from "./mensagemServico";
+import { useEffect, useRef, useState } from "react";
 import CampoSenha from "./CampoSenha";
-import { ehReferencia, referenciasOficina } from "./referenciasOficina";
+import TabelaCliente from "./TabelaCliente";
+import IconeWhatsApp from "./IconeWhatsApp";
 import "./PortalCliente.css";
 
 function SenhaInicial({ sair }) {
@@ -68,35 +76,27 @@ function SenhaInicial({ sair }) {
   );
 }
 
-function Tabela({ titulo, itens }) {
-  return (
-    <details>
-      <summary>{titulo}</summary>
-      {itens.map((item) => (
-        <article key={item.id ?? item.nome}>
-          <strong>
-            {item.nome} {item.prazo && "· " + item.prazo}
-          </strong>
-          <span>
-            {Number(item.preco).toLocaleString("pt-BR", {
-              style: "currency",
-              currency: "BRL",
-            })}
-          </span>
-          <small>{item.descricao || item.categoria}</small>
-        </article>
-      ))}
-    </details>
-  );
-}
-
-function ContatoServico({ servico, cliente }) {
+function ContatoServico({ servico, cliente, destaque = false, pedido }) {
   const [mensagem, avisar] = useState("");
   const [ocupado, aguardar] = useState(false);
   async function abrir() {
     aguardar(true);
     avisar("");
     try {
+      if (!servico) {
+        window.location.assign(
+          "https://wa.me/" +
+            cliente.whatsapp +
+            "?text=" +
+            encodeURIComponent(
+              pedido ||
+                "Olá! Sou " +
+                  cliente.nome +
+                  ". Quero tirar uma dúvida com o mecânico.",
+            ),
+        );
+        return;
+      }
       const resposta = await fetch(
         "/api/portal/servicos/" + servico.id + "/contato",
         { cache: "no-store" },
@@ -118,13 +118,14 @@ function ContatoServico({ servico, cliente }) {
       const saudacao = direto ? "Olá, " + nome + "!" : "Olá!";
       const veiculo = servico.veiculo ? " (" + servico.veiculo + ")" : "";
       const texto =
+        pedido ||
         saudacao +
-        " Sou " +
-        cliente.nome +
-        veiculo +
-        ". Tenho uma dúvida sobre o serviço: " +
-        servico.descricao +
-        ".";
+          " Sou " +
+          cliente.nome +
+          veiculo +
+          ". Tenho uma dúvida sobre o serviço: " +
+          servico.descricao +
+          ".";
       window.location.assign(
         "https://wa.me/" + numero + "?text=" + encodeURIComponent(texto),
       );
@@ -136,23 +137,143 @@ function ContatoServico({ servico, cliente }) {
   }
   return (
     <div className="contato-servico">
-      {servico.mecanico && <small>Mecânico · {servico.mecanico}</small>}
-      {(servico.direto || cliente.whatsapp) && (
-        <button disabled={ocupado} onClick={abrir}>
-          {ocupado
-            ? "Consultando…"
-            : servico.direto
-              ? "Falar com o mecânico"
-              : "Tirar dúvida com a oficina"}
-        </button>
+      {!destaque && !pedido && servico?.mecanico && (
+        <small>Mecânico · {servico.mecanico}</small>
+      )}
+      <button
+        type="button"
+        disabled={ocupado || (!servico?.direto && !cliente.whatsapp)}
+        onClick={abrir}
+      >
+        <IconeWhatsApp />
+        {ocupado
+          ? "Consultando…"
+          : servico?.direto
+            ? "Falar com " + (servico.mecanico || "o mecânico")
+            : cliente.whatsapp
+              ? "Falar com a oficina"
+              : "Falar com o mecânico"}
+      </button>
+      {destaque && !servico?.direto && !cliente.whatsapp && (
+        <small>
+          Contato indisponível. Peça à oficina para habilitar o WhatsApp.
+        </small>
       )}
       {mensagem && <p role="status">{mensagem}</p>}
     </div>
   );
 }
 
-export default function PortalCliente({ usuario, sair }) {
+function PedidoServico({
+  itens,
+  perguntar,
+  continuar,
+  limpar,
+  cliente,
+  historico,
+  fechar,
+}) {
+  const modal = useRef(null);
+  const contatos = contatosDaTabela(historico);
+  const texto = mensagemPedido(cliente, itens);
+  useEffect(() => {
+    modal.current.showModal();
+  }, []);
+  return (
+    <dialog
+      className="pedido-servico"
+      ref={modal}
+      onClose={fechar}
+      aria-labelledby="titulo-pedido-servico"
+    >
+      {perguntar ? (
+        <>
+          <h2 id="titulo-pedido-servico">Quer acrescentar mais serviços?</h2>
+          <p>Você adicionou {itens.at(-1).nome} ao pedido.</p>
+          <strong>
+            {itens.length === 1 ? "1 item" : itens.length + " itens"} · Total
+            estimado {totalPedido(itens)}
+          </strong>
+          <button
+            type="button"
+            className="cancelar-pedido adicionar-itens"
+            onClick={() => modal.current.close()}
+          >
+            Adicionar mais serviços
+          </button>
+          <button type="button" className="cancelar-pedido" onClick={continuar}>
+            Conferir mensagem do WhatsApp
+          </button>
+        </>
+      ) : (
+        <>
+          <h2 id="titulo-pedido-servico">Mensagem pelo WhatsApp</h2>
+          <p>{texto}</p>
+          {contatos.length > 0 ? (
+            <>
+              {contatos.length > 1 && <strong>Escolha o mecânico</strong>}
+              {contatos.map((s) => (
+                <div key={s.id}>
+                  <ContatoServico
+                    servico={s}
+                    cliente={cliente}
+                    pedido={texto}
+                  />
+                  {contatos.length > 1 && (
+                    <small>
+                      Último serviço com este mecânico · {s.descricao}
+                    </small>
+                  )}
+                </div>
+              ))}
+            </>
+          ) : cliente.whatsapp ? (
+            <>
+              <small>
+                O contato direto está indisponível. Você pode falar com a
+                oficina.
+              </small>
+              <ContatoServico
+                servico={historico[0]}
+                cliente={cliente}
+                pedido={texto}
+              />
+            </>
+          ) : (
+            <small>
+              Peça à oficina para habilitar o contato pelo WhatsApp.
+            </small>
+          )}
+          <button
+            className="cancelar-pedido"
+            type="button"
+            onClick={() => modal.current.close()}
+          >
+            Voltar à tabela
+          </button>
+          <button type="button" className="cancelar-pedido" onClick={limpar}>
+            Limpar seleção
+          </button>
+        </>
+      )}
+    </dialog>
+  );
+}
+
+export default function PortalCliente({ usuario, sair, abrirGuia }) {
   const [dados, mostrar] = useState(null);
+  const [pedido, definirPedido] = useState([]);
+  const [etapa, abrir] = useState(null);
+  function alternar(item, marcado) {
+    if (marcado) {
+      definirPedido(
+        pedido.filter((i) => chaveServico(i) !== chaveServico(item)),
+      );
+    } else {
+      definirPedido([...pedido, item]);
+      abrir("adicionar");
+    }
+  }
   const [falha, falhar] = useState(false);
   const troca = usuario.deve_trocar_credenciais;
   useEffect(() => {
@@ -185,7 +306,7 @@ export default function PortalCliente({ usuario, sair }) {
       </main>
     );
   const { cliente, historico, itens } = dados;
-  const { individuais, revisoes } = referenciasOficina(null, itens);
+  const principal = historico.find((s) => s.direto) ?? historico[0];
   function destino(pedido) {
     const veiculo = cliente.veiculo ? " (" + cliente.veiculo + ")" : "";
     return (
@@ -196,47 +317,81 @@ export default function PortalCliente({ usuario, sair }) {
     );
   }
   return (
-    <main className="entrada portal-cliente">
-      <strong>{usuario.oficina}</strong>
-      <h1>Olá, {cliente.nome}</h1>
-      {cliente.veiculo && <p>Meu veículo · {cliente.veiculo}</p>}
-      {cliente.whatsapp ? (
-        <>
-          <a
-            className="principal-acesso"
-            href={destino("Gostaria de solicitar um orçamento.")}
-          >
-            Solicitar orçamento
-          </a>
-          <p>
-            O WhatsApp da oficina vai abrir. Você pode editar a mensagem e
-            anexar fotos antes de enviar.
-          </p>
-        </>
-      ) : (
-        <p>A oficina ainda não informou o WhatsApp para orçamentos.</p>
-      )}
-      <details open>
-        <summary>Meus serviços</summary>
-        {historico.map((s) => (
-          <article key={s.id}>
-            <strong>{s.descricao}</strong>
-            <time dateTime={s.criado_em}>
-              {new Date(s.criado_em).toLocaleDateString("pt-BR")}
-            </time>
-            {s.veiculo && <small>{s.veiculo}</small>}
-            <ContatoServico cliente={cliente} servico={s} />
-          </article>
-        ))}
-        {!historico.length && <p>Nenhum serviço registrado.</p>}
-      </details>
-      <Tabela
-        titulo="Tabela de serviços"
-        itens={[...itens.filter((item) => !ehReferencia(item)), ...individuais]}
-      />
-      <Tabela titulo="Plano de revisões" itens={revisoes} />
-      <button onClick={() => location.reload()}>Atualizar dados</button>
-      <button onClick={sair}>Sair da conta</button>
+    <main className="pagina">
+      <section className="principal portal-cliente">
+        <header className="portal-topo">
+          <div>
+            <strong className="etiqueta">Perfil: Cliente</strong>
+            <p>{usuario.oficina}</p>
+          </div>
+          <button type="button" onClick={abrirGuia}>Guia do cliente</button>
+          <button type="button" onClick={sair}>
+            Sair da conta
+          </button>
+        </header>
+        <h1>Tabela de serviços</h1>
+        <p className="portal-veiculo">
+          {cliente.nome}
+          {cliente.veiculo && " · " + cliente.veiculo}
+        </p>
+        <div className="portal-contatos">
+          <ContatoServico cliente={cliente} servico={principal} destaque />
+          {cliente.whatsapp && (
+            <a href={destino("Gostaria de solicitar um orçamento.")}>
+              Solicitar orçamento
+            </a>
+          )}
+        </div>
+        <LocalizacaoOficina valor={cliente.endereco} />
+        <details className="portal-historico">
+          <summary>Meus serviços</summary>
+          {historico.map((s) => (
+            <article key={s.id}>
+              <strong>{s.descricao}</strong>
+              <time dateTime={s.criado_em}>
+                {new Date(s.criado_em).toLocaleDateString("pt-BR")}
+              </time>
+              {s.veiculo && <small>{s.veiculo}</small>}
+              <ContatoServico cliente={cliente} servico={s} />
+            </article>
+          ))}
+          {!historico.length && <p>Nenhum serviço registrado.</p>}
+        </details>
+        <div className="painel-tabela-precos">
+          <TabelaCliente
+            oficina={usuario.oficina}
+            itens={itens}
+            escolher={{ itens: pedido, alternar }}
+          />
+          {pedido.length > 0 && !etapa && (
+            <button
+              type="button"
+              className="ver-pedido"
+              onClick={() => abrir("conferir")}
+            >
+              Ver pedido ({pedido.length}) · {totalPedido(pedido)}
+            </button>
+          )}
+          {etapa && (
+            <PedidoServico
+              key={etapa}
+              itens={pedido}
+              perguntar={etapa === "adicionar"}
+              continuar={() => abrir("conferir")}
+              limpar={() => {
+                definirPedido([]);
+                abrir(null);
+              }}
+              cliente={cliente}
+              historico={historico}
+              fechar={() => abrir(null)}
+            />
+          )}
+        </div>
+        <button className="portal-atualizar" onClick={() => location.reload()}>
+          Atualizar dados
+        </button>
+      </section>
     </main>
   );
 }

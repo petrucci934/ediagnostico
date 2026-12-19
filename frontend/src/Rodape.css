@@ -1,0 +1,99 @@
+.rodape.rodape-app {
+  padding: 16px 48px calc(24px + env(safe-area-inset-bottom));
+  font-size: 14px;
+  color: #a5b6ca;
+}
+.rodape-app strong {
+  color: #eef5fc;
+}
+.rodape-app > p strong {
+  display: inline-block;
+}
+.rodape-app .abrir-sobre,
+.sobre-app .voltar-sobre {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 6px;
+  border: none;
+  background: transparent;
+  color: #b7f36b;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.rodape-app button:hover {
+  color: white;
+}
+body:has(.sobre-app[open]) {
+  overflow: hidden;
+}
+dialog.sobre-app {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: #0b1220;
+  color: #e6eff8;
+  text-align: left;
+  font-size: 16px;
+  line-height: 1.5;
+  overscroll-behavior: contain;
+}
+.sobre-conteudo {
+  max-width: 560px;
+  margin: auto;
+  padding: calc(16px + env(safe-area-inset-top)) 20px
+    calc(32px + env(safe-area-inset-bottom));
+}
+.sobre-app .voltar-sobre {
+  padding-left: 0;
+}
+.sobre-app h2 {
+  margin: 24px 0 20px;
+  font-size: clamp(23px, 6vw, 32px);
+  line-height: 1.2;
+  color: #b7f36b;
+  text-align: left;
+}
+.sobre-ficha {
+  padding: clamp(18px, 5vw, 28px);
+  border-radius: 18px;
+  border: 1px solid #34475d;
+  background: #111d2b;
+  display: grid;
+  gap: 20px;
+}
+.sobre-ficha p {
+  margin: 0;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+}
+.sobre-marca {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #b7f36b;
+}
+.sobre-marca strong {
+  font-size: 21px;
+}
+.sobre-ficha span,
+.sobre-ficha .sobre-direitos {
+  display: block;
+  font-size: 14px;
+  color: #afc2d6;
+}
+.sobre-ficha .sobre-direitos {
+  padding-top: 16px;
+  border-top: 1px solid #34475d;
+}

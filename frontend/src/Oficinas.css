@@ -1,0 +1,97 @@
+.lista-oficinas {
+  margin-top: 24px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.lista-oficinas h2 {
+  margin: 0 0 20px;
+  font-size: 1.35rem;
+}
+.lista-oficinas label {
+  display: block;
+}
+.lista-oficinas input[type="search"] {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  padding: 12px;
+  font: inherit;
+  background: #0b1320;
+  color: var(--text-h);
+  border: 1px solid #526983;
+  border-radius: 10px;
+}
+.lista-oficinas .filtros-oficinas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0;
+}
+.lista-oficinas button {
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid #526983;
+  border-radius: 10px;
+  font: inherit;
+  background: #111d2b;
+  color: var(--text-h);
+  cursor: pointer;
+}
+.lista-oficinas .filtros-oficinas button[aria-pressed] {
+  width: auto;
+  margin: 0;
+  font-size: 0.93rem;
+}
+.lista-oficinas .filtros-oficinas button[aria-pressed="true"] {
+  background: var(--accent);
+  color: #101e30;
+  font-weight: 700;
+}
+.lista-oficinas article {
+  display: block;
+  border-top: 1px solid var(--border);
+  padding: 18px 0;
+}
+.lista-oficinas h3 {
+  margin: 0 0 6px;
+  font-size: 1.15rem;
+}
+.lista-oficinas p {
+  margin: 6px 0;
+  color: #bfd1e6;
+  line-height: 1.5;
+}
+.lista-oficinas strong {
+  color: #ffcb83;
+}
+.lista-oficinas [data-situacao="Ativa"] {
+  color: #b3f36b;
+}
+.lista-oficinas [data-situacao="Em avaliação"] {
+  color: #9ad9ff;
+}
+.lista-oficinas summary {
+  cursor: pointer;
+  color: var(--accent);
+  padding: 12px 0;
+  font-weight: 600;
+}
+.lista-oficinas details button {
+  margin: 8px 8px 0 0;
+  max-width: 100%;
+}
+.lista-oficinas button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.lista-oficinas button.perigo-oficina,
+.excluir-oficina .entrada button.perigo-oficina {
+  color: #ffb9b9;
+  border-color: #ae585e;
+}
+.excluir-oficina .entrada button.perigo-oficina:not(:disabled) {
+  background: #ac2837;
+  color: white;
+}
+.excluir-oficina .entrada { padding-bottom: 22px; }
+.excluir-oficina .entrada strong { color: var(--text-h); }

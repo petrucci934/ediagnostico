@@ -1,3 +1,4 @@
+const emails = require("./emailsOficina");
 const {senhaValida} = require("./segurancaContas");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
@@ -67,6 +68,7 @@ function negarAcesso(u, res) {
 }
 
 function registrarOficinas(app, db, autenticar) {
+  const enviarPendentes = emails.ativo() ? emails.iniciar(app,db) : null;
   app.post("/api/oficinas", async (req, res) => {
     const { oficina, admin, mecanico } = req.body || {};
     const nome = texto(oficina?.nome);
@@ -95,6 +97,10 @@ function registrarOficinas(app, db, autenticar) {
     const aparelho = texto(req.body.aparelho);
     if (!/^[a-f0-9]{64}$/.test(aparelho))
       return res.status(400).json({ erro: "Use o aplicativo Android atualizado para cadastrar sua oficina." });
+    const email = texto(admin.email).toLowerCase();
+    const codigoInvalido = () => res.status(422).json({confirmarEmail:true,erro:"Código inválido ou expirado. Confira o e-mail ou solicite outro código."});
+    const hash = enviarPendentes && await emails.validarCodigo(db,email,aparelho,req.body.codigo);
+    if (enviarPendentes && !hash) return codigoInvalido();
     let client;
     try {
       const contas = [admin, mecanico];
@@ -116,7 +122,10 @@ function registrarOficinas(app, db, autenticar) {
           logo || null,
         ],
       );
-      const email = texto(admin.email).toLowerCase();
+      if (hash && !(await emails.consumirCodigo(client,hash))) {
+        await client.query("ROLLBACK");
+        return codigoInvalido();
+      }
       await client.query(
         "INSERT INTO avaliacoes VALUES ($1,chave_email_avaliacao($2))",
         [nova.id, email],
@@ -150,7 +159,9 @@ function registrarOficinas(app, db, autenticar) {
           ],
         );
       }
+      if (enviarPendentes) await emails.agendar(client,nova.id,"boas_vindas");
       await client.query("COMMIT");
+      if(enviarPendentes) void enviarPendentes();
       res.status(201).json(nova);
     } catch (e) {
       if (client) await client.query("ROLLBACK");
@@ -191,7 +202,7 @@ function registrarOficinas(app, db, autenticar) {
   }
   app.get("/api/assinatura", async (_req, res) => {
     const { rows } = await db.query("SELECT centavos FROM assinatura_oficina WHERE id");
-    res.set("Cache-Control", "no-store").json(rows[0]);
+    res.set("Cache-Control", "no-store").json({...rows[0],confirmarEmail:Boolean(enviarPendentes)});
   });
   app.put("/api/assinatura", autenticar, proprietario, async (req, res) => {
     const { centavos, anterior } = req.body || {};
@@ -224,6 +235,43 @@ function registrarOficinas(app, db, autenticar) {
       WHERE o.plano <> 'original' AND u.perfil='admin' ORDER BY o.id DESC`);
     res.json(rows);
   });
+  app.delete("/api/licencas/:id", autenticar, proprietario, async (req, res) => {
+    const { id } = req.params;
+    const nome = texto(req.body?.nome);
+    if (!/^\d{1,18}$/.test(id) || !nome) return res.sendStatus(400);
+    const client = await db.connect();
+    try {
+      await client.query("BEGIN");
+      const { rows: [oficina] } = await client.query(
+        `SELECT nome FROM oficinas o WHERE id=$1 AND plano <> 'original'
+         AND EXISTS (SELECT 1 FROM usuarios WHERE oficina_id=o.id AND perfil='admin')
+         FOR UPDATE`, [id],
+      );
+      if (!oficina || oficina.nome !== nome) {
+        await client.query("ROLLBACK");
+        return res.sendStatus(oficina ? 409 : 404);
+      }
+      if (enviarPendentes) await client.query("DELETE FROM emails_oficina WHERE oficina_id=$1",[id]);
+      // As revisões de testes, serviços e tokens são removidos pelas FKs em cascata.
+      for (const tabela of ["technical_tests", "clientes", "atendimentos", "catalogo_oficina", "whatsapp_contatos", "usuarios"]) {
+        await client.query("DELETE FROM " + tabela + " WHERE oficina_id=$1", [id]);
+      }
+      // As chaves de avaliação do e-mail e do aparelho continuam vinculadas
+      // a um registro sem dados de contato, sem usuários e sem acesso.
+      await client.query(
+        `UPDATE oficinas SET nome='Oficina excluída', cnpj=NULL, telefone=NULL,
+         endereco=NULL, logo=NULL, whatsapp_cliente=NULL, bloqueada=true,
+         vence_em=now() WHERE id=$1`, [id],
+      );
+      await client.query("COMMIT");
+      return res.sendStatus(204);
+    } catch {
+      await client.query("ROLLBACK");
+      return res.status(500).json({ erro: "Não foi possível excluir a oficina." });
+    } finally {
+      client.release();
+    }
+  });
   app.patch("/api/licencas/:id", autenticar, proprietario, async (req, res) => {
     const comandos = new Map([
       [
@@ -237,10 +285,13 @@ function registrarOficinas(app, db, autenticar) {
     const comando = comandos.get(req.body?.acao);
     if (!comando || !/^\d{1,18}$/.test(req.params.id))
       return res.sendStatus(400);
-    const result = await db.query(
-      `UPDATE oficinas SET ${comando} WHERE id=$1 AND plano <> 'original' RETURNING vence_em,bloqueada`,
-      [req.params.id],
-    );
+    const pagamento = enviarPendentes && req.body.acao === "renovar";
+    const sql = `UPDATE oficinas SET ${comando} WHERE id=$1 AND plano <> 'original' AND EXISTS (SELECT 1 FROM usuarios WHERE oficina_id=$1 AND perfil='admin') RETURNING id,vence_em,bloqueada`;
+    const result = await db.query(pagamento ? `WITH renovada AS (${sql}), aviso AS (
+      INSERT INTO emails_oficina(oficina_id,tipo,vencimento)
+      SELECT id,'pagamento',vence_em FROM renovada
+    ) SELECT * FROM renovada` : sql,[req.params.id]);
+    if (pagamento) void enviarPendentes();
     if (!result.rowCount) return res.sendStatus(404);
     res.json(result.rows[0]);
   });
